@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
   Camera,
-  CheckCircle2,
   ExternalLink,
   Eye,
   Lock,
   LogOut,
-  Plus,
   ShoppingBag,
   X,
 } from 'lucide-react';
@@ -15,18 +13,18 @@ import {
   buildCustomerNotifyWhatsAppUrl,
   formatINR,
 } from '../lib/bookingStore';
-import { SECTIONS } from '../lib/catalog';
-import { BookingRecord, OrderStatus, SectionSlug } from '../lib/types';
+import { BookingRecord, OrderStatus } from '../lib/types';
 import { CloudPublishBanner } from '../components/CloudPublishBanner';
-import { ProductImageUploadBox } from '../components/ProductImageUploadBox';
+import { LiveDealsManagerPanel } from '../components/LiveDealsManagerPanel';
+import { ManageProductsPanel } from '../components/ManageProductsPanel';
 
-type AdminTab = 'all' | 'standard' | 'photo-list' | 'add-product';
+type AdminTab = 'all' | 'standard' | 'photo-list' | 'manage-products' | 'live-deals';
 
 export function AdminPage() {
   const {
     bookings,
+    liveDeals,
     updateStatus,
-    addProduct,
     isStaffUnlocked,
     unlockStaffWithPin,
     lockStaff,
@@ -36,19 +34,6 @@ export function AdminPage() {
   const [pinError, setPinError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>('all');
   const [previewBooking, setPreviewBooking] = useState<BookingRecord | null>(null);
-
-  // Add New Product Form state
-  const [prodName, setProdName] = useState('');
-  const [prodBrand, setProdBrand] = useState('');
-  const [prodSection, setProdSection] = useState<SectionSlug>('chocolate');
-  const [prodPrice, setProdPrice] = useState('');
-  const [prodMrp, setProdMrp] = useState('');
-  const [prodUnit, setProdUnit] = useState('');
-  const [prodAisle, setProdAisle] = useState('');
-  const [prodDesc, setProdDesc] = useState('');
-  const [prodImageDataUrl, setProdImageDataUrl] = useState('');
-  const [prodImageFileName, setProdImageFileName] = useState('');
-  const [prodSuccess, setProdSuccess] = useState<string | null>(null);
 
   const photoRequestsCount = useMemo(
     () => bookings.filter((b) => b.kind === 'photo-list').length,
@@ -74,53 +59,13 @@ export function AdminPage() {
     if (unlockStaffWithPin(pin)) {
       setPinError(null);
     } else {
-      setPinError('Incorrect Staff PIN. Demo PIN is 1234.');
+      setPinError('Incorrect PIN. Please try again.');
     }
   };
 
   const handleLock = () => {
     lockStaff();
     setPin('');
-  };
-
-  const handleAddProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    const sectionMeta = SECTIONS.find((s) => s.slug === prodSection) || SECTIONS[0];
-    const priceNum = Number(prodPrice);
-    const mrpNum = Number(prodMrp) || priceNum;
-
-    if (!prodName.trim() || !prodBrand.trim() || !priceNum || priceNum <= 0) {
-      return;
-    }
-
-    const created = addProduct({
-      name: prodName.trim(),
-      brand: prodBrand.trim(),
-      sectionSlug: prodSection,
-      price: priceNum,
-      mrp: Math.max(priceNum, mrpNum),
-      unit: prodUnit.trim() || '1 Unit',
-      variants: [prodUnit.trim() || 'Standard Pack'],
-      inStock: true,
-      trending: true,
-      image: prodImageDataUrl || sectionMeta.image,
-      description:
-        prodDesc.trim() ||
-        `${prodName.trim()} available for Click & Collect at Shankar Mall Dhanbad.`,
-      aisleLocation: prodAisle.trim() || `${sectionMeta.name} Section · Express Shelf`,
-      highlights: ['Ready for 2-hour store pickup', 'Pay at Express Counter'],
-    });
-
-    setProdSuccess(`Published "${created.name}" to ${sectionMeta.name} for all visitors.`);
-    setProdName('');
-    setProdBrand('');
-    setProdPrice('');
-    setProdMrp('');
-    setProdUnit('');
-    setProdAisle('');
-    setProdDesc('');
-    setProdImageDataUrl('');
-    setProdImageFileName('');
   };
 
   if (!isStaffUnlocked) {
@@ -236,7 +181,8 @@ export function AdminPage() {
             { id: 'all', label: `All Requests (${bookings.length})` },
             { id: 'standard', label: `Item Bookings (${standardCount})` },
             { id: 'photo-list', label: `Photo List Requests (${photoRequestsCount})` },
-            { id: 'add-product', label: '+ Add New Product' },
+            { id: 'manage-products', label: 'Manage Products' },
+            { id: 'live-deals', label: `Live Deals (${liveDeals.length})` },
           ] as { id: AdminTab; label: string }[]
         ).map((tab) => {
           const isActive = activeTab === tab.id;
@@ -257,171 +203,10 @@ export function AdminPage() {
         })}
       </div>
 
-      {activeTab === 'add-product' ? (
-        <div className="max-w-2xl border border-slate-200 rounded-2xl p-6 bg-white space-y-5">
-          <div>
-            <h2 className="font-display text-xl font-bold text-slate-900">
-              Add New Store Product
-            </h2>
-            <p className="text-xs text-slate-500">
-              Published immediately to the live catalog and category pages across all phones.
-            </p>
-          </div>
-
-          {prodSuccess && (
-            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{prodSuccess}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleAddProduct} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="p-name" className="block text-xs font-semibold text-slate-700">
-                Product Name
-              </label>
-              <input
-                id="p-name"
-                type="text"
-                required
-                value={prodName}
-                onChange={(e) => setProdName(e.target.value)}
-                placeholder="e.g., Desi Cow Pure Ghee 1L"
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="p-brand" className="block text-xs font-semibold text-slate-700">
-                Brand Name
-              </label>
-              <input
-                id="p-brand"
-                type="text"
-                required
-                value={prodBrand}
-                onChange={(e) => setProdBrand(e.target.value)}
-                placeholder="e.g., Amul / Gowardhan"
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="p-section" className="block text-xs font-semibold text-slate-700">
-                Store Section
-              </label>
-              <select
-                id="p-section"
-                value={prodSection}
-                onChange={(e) => setProdSection(e.target.value as SectionSlug)}
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm bg-white outline-none focus:border-[#1E3A8A]"
-              >
-                {SECTIONS.map((s) => (
-                  <option key={s.slug} value={s.slug}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="p-price" className="block text-xs font-semibold text-slate-700">
-                Offer Price (₹)
-              </label>
-              <input
-                id="p-price"
-                type="number"
-                min={1}
-                required
-                value={prodPrice}
-                onChange={(e) => setProdPrice(e.target.value)}
-                placeholder="650"
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="p-mrp" className="block text-xs font-semibold text-slate-700">
-                MRP (₹)
-              </label>
-              <input
-                id="p-mrp"
-                type="number"
-                min={1}
-                value={prodMrp}
-                onChange={(e) => setProdMrp(e.target.value)}
-                placeholder="720"
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="p-unit" className="block text-xs font-semibold text-slate-700">
-                Unit / Pack Size
-              </label>
-              <input
-                id="p-unit"
-                type="text"
-                value={prodUnit}
-                onChange={(e) => setProdUnit(e.target.value)}
-                placeholder="1 Litre Jar"
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="p-aisle" className="block text-xs font-semibold text-slate-700">
-                Aisle Location
-              </label>
-              <input
-                id="p-aisle"
-                type="text"
-                value={prodAisle}
-                onChange={(e) => setProdAisle(e.target.value)}
-                placeholder="Chocolate Section · Bay C1"
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="p-desc" className="block text-xs font-semibold text-slate-700">
-                Short Description
-              </label>
-              <textarea
-                id="p-desc"
-                rows={3}
-                value={prodDesc}
-                onChange={(e) => setProdDesc(e.target.value)}
-                placeholder="Describe quality, pack details, or counter notes..."
-                className="w-full p-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <ProductImageUploadBox
-                value={prodImageDataUrl}
-                fileName={prodImageFileName}
-                onChange={(dataUrl, fileName) => {
-                  setProdImageDataUrl(dataUrl);
-                  setProdImageFileName(fileName);
-                }}
-                fallbackPreviewSrc={
-                  (SECTIONS.find((s) => s.slug === prodSection) || SECTIONS[0]).image
-                }
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Publish Product to Store</span>
-              </button>
-            </div>
-          </form>
-        </div>
+      {activeTab === 'manage-products' ? (
+        <ManageProductsPanel />
+      ) : activeTab === 'live-deals' ? (
+        <LiveDealsManagerPanel />
       ) : (
         <div className="space-y-4">
           {filteredBookings.map((booking) => {

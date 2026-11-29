@@ -16,7 +16,7 @@ test('firestore.rules enforces Eight Pillars baseline primitives', () => {
 
 test('every blueprint Firestore collection has a dedicated match block in firestore.rules', () => {
   const paths = Object.keys(blueprint.firestore);
-  assert.ok(paths.length >= 5);
+  assert.ok(paths.length >= 6);
   for (const colPath of paths) {
     const colName = colPath.split('/')[1];
     assert.ok(
@@ -31,6 +31,7 @@ test('Dirty Dozen security assertions reject shadow updates, PII leaks, and unve
   assert.match(rulesText, /isValidCustomProduct/);
   assert.match(rulesText, /isValidProductOverride/);
   assert.match(rulesText, /isValidSiteSettings/);
+  assert.match(rulesText, /isValidLiveDeal/);
   assert.match(rulesText, /isValidBooking/);
   assert.match(rulesText, /affectedKeys\(\)\.hasOnly/);
   assert.match(rulesText, /match \/admins\/\{userId\}[\s\S]*allow update: if false;/);

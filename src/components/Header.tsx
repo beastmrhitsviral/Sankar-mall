@@ -1,5 +1,6 @@
+import { useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react';
 import { Home, PackageCheck, ShoppingBag } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { AnimatedLink } from './AnimatedLink';
@@ -8,9 +9,37 @@ export function Header() {
   const { pathname } = useLocation();
   const { bagSummary, setBagDrawerOpen } = useStore();
   const isHome = pathname === '/';
+  const { scrollY } = useScroll();
+  const lastScrollY = useRef(0);
+  const [isHeaderHidden, setHeaderHidden] = useState(false);
+
+  useMotionValueEvent(scrollY, 'change', (latest) => {
+    const prev = lastScrollY.current;
+    lastScrollY.current = latest;
+    if (latest <= 24) {
+      setHeaderHidden(false);
+      return;
+    }
+    const delta = latest - prev;
+    if (delta > 6 && latest > 64) {
+      setHeaderHidden(true);
+    } else if (delta < -6) {
+      setHeaderHidden(false);
+    }
+  });
 
   return (
-    <header className="sticky top-0 z-40 h-16 bg-white/92 backdrop-blur-md border-b border-slate-200/80">
+    <motion.header
+      initial={false}
+      animate={{
+        y: isHeaderHidden ? '-105%' : '0%',
+        opacity: isHeaderHidden ? 0 : 1,
+      }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      className={`sticky top-0 z-40 h-16 bg-white/92 backdrop-blur-md border-b border-slate-200/80 will-change-transform ${
+        isHeaderHidden ? 'pointer-events-none' : 'pointer-events-auto'
+      }`}
+    >
       <div className="max-w-[1280px] mx-auto h-full px-3.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-6">
         {/* Top-Left: Shankar Mall only on Homepage; animated Home oval bubble on every other page */}
         <div className="flex items-center shrink-0 min-w-0">
@@ -84,6 +113,6 @@ export function Header() {
           </button>
         </div>
       </div>
-    </header>
+    </motion.header>
   );
 }

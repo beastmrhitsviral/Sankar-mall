@@ -387,6 +387,120 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LiveDeal": {
+      "title": "LiveDeal",
+      "description": "Time-limited flash deal displayed on the live storefront and managed via PIN portal.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Unique deal identifier"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Deal display headline"
+        },
+        "offerPrice": {
+          "type": "number",
+          "description": "Discounted offer price in INR"
+        },
+        "originalMrp": {
+          "type": "number",
+          "description": "Original MRP in INR"
+        },
+        "discountPct": {
+          "type": "number",
+          "description": "Discount percentage"
+        },
+        "linkedProductId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional linked product ID"
+        },
+        "linkedSectionSlug": {
+          "type": "string",
+          "enum": [
+            "chocolate",
+            "women-dress",
+            "men-dress",
+            "decorations-things",
+            "toys",
+            "skin-care",
+            "snacks-and-biscuits",
+            "grains"
+          ],
+          "maxLength": 40,
+          "description": "Linked store section slug"
+        },
+        "badgeText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Badge label such as 20% OFF or HOT DEAL"
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 280000,
+          "description": "Compressed deal image data URL or image URL"
+        },
+        "promoVideoUrl": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Optional MP4 promo video URL"
+        },
+        "endsAt": {
+          "type": "number",
+          "description": "Deal expiration Unix timestamp in milliseconds"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the deal is enabled by manager"
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Soft-delete flag"
+        },
+        "managerPin": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[0-9]+$",
+          "description": "Store manager portal authorization PIN"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "offerPrice",
+        "originalMrp",
+        "discountPct",
+        "linkedProductId",
+        "linkedSectionSlug",
+        "badgeText",
+        "image",
+        "promoVideoUrl",
+        "endsAt",
+        "active",
+        "deleted",
+        "managerPin",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -401,6 +515,10 @@
     "/site_settings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteSettingsDoc" },
       "description": "Publicly readable storefront headline, banner, and opening hours configuration."
+    },
+    "/live_deals/{dealId}": {
+      "schema": { "$ref": "#/entities/LiveDeal" },
+      "description": "Publicly readable active flash deals managed via PIN portal."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

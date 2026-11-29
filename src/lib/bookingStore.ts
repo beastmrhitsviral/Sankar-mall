@@ -3,6 +3,7 @@ import {
   BagItem,
   BookingRecord,
   BranchName,
+  LiveDeal,
   OrderStatus,
   PhotoListRequest,
   PickupSlot,
@@ -28,6 +29,7 @@ const BAG_KEY = 'shankar_mall_bag_v1';
 const CUSTOM_PRODUCTS_KEY = 'shankar_mall_custom_products_v1';
 const PRODUCT_OVERRIDES_KEY = 'shankar_mall_product_overrides_v1';
 const SITE_SETTINGS_KEY = 'shankar_mall_site_settings_v1';
+const LIVE_DEALS_KEY = 'shankar_mall_live_deals_v1';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -466,6 +468,30 @@ export function resetSiteSettings(customStorage?: StorageLike): SiteSettings {
   const storage = getStorage(customStorage);
   storage.removeItem(SITE_SETTINGS_KEY);
   return { ...DEFAULT_SITE_SETTINGS };
+}
+
+export function loadLiveDeals(customStorage?: StorageLike): LiveDeal[] {
+  const storage = getStorage(customStorage);
+  const raw = storage.getItem(LIVE_DEALS_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as LiveDeal[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (d) => d && typeof d.id === 'string' && typeof d.title === 'string' && !d.deleted
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveLiveDeals(
+  deals: LiveDeal[],
+  customStorage?: StorageLike
+): void {
+  const storage = getStorage(customStorage);
+  const clean = deals.filter((d) => d && typeof d.id === 'string' && !d.deleted);
+  storage.setItem(LIVE_DEALS_KEY, JSON.stringify(clean));
 }
 
 export function addCustomProduct(

@@ -120,6 +120,37 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidLiveDeal(data, dealId) {
+      return data.keys().hasAll([
+          'id', 'title', 'offerPrice', 'originalMrp', 'discountPct',
+          'linkedProductId', 'linkedSectionSlug', 'badgeText', 'image',
+          'promoVideoUrl', 'endsAt', 'active', 'deleted', 'managerPin',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'offerPrice', 'originalMrp', 'discountPct',
+          'linkedProductId', 'linkedSectionSlug', 'badgeText', 'image',
+          'promoVideoUrl', 'endsAt', 'active', 'deleted', 'managerPin',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == dealId && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.offerPrice is number && data.offerPrice > 0 && data.offerPrice <= 1000000
+        && data.originalMrp is number && data.originalMrp >= data.offerPrice && data.originalMrp <= 1000000
+        && data.discountPct is number && data.discountPct >= 0 && data.discountPct <= 99
+        && data.linkedProductId is string && data.linkedProductId.size() <= 128
+        && isValidSectionSlug(data.linkedSectionSlug)
+        && data.badgeText is string && data.badgeText.size() >= 1 && data.badgeText.size() <= 40
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 280000
+        && data.promoVideoUrl is string && data.promoVideoUrl.size() <= 600
+        && data.endsAt is number && data.endsAt > 0
+        && data.active is bool
+        && data.deleted is bool
+        && data.managerPin is string && data.managerPin.size() >= 4 && data.managerPin.size() <= 16 && data.managerPin.matches('^[0-9]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidAdminUser(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
         && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
@@ -233,6 +264,29 @@ service cloud.firestore {
           'heroHeadline', 'announcementBanner', 'openingHours', 'managerPin', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // ── Public Live Flash Deals (Zero PII) ──────────────────────────────────
+    match /live_deals/{dealId} {
+      allow get: if isValidId(dealId);
+      allow list: if true;
+      allow create: if hasValidManagerPin(incoming())
+        && isValidId(dealId)
+        && isValidLiveDeal(incoming(), dealId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if hasValidManagerPin(incoming())
+        && isValidId(dealId)
+        && isValidLiveDeal(incoming(), dealId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'offerPrice', 'originalMrp', 'discountPct',
+          'linkedProductId', 'linkedSectionSlug', 'badgeText', 'image',
+          'promoVideoUrl', 'endsAt', 'active', 'deleted', 'managerPin', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(dealId);
     }
 
     // ── Store Admins Allowlist ───────────────────────────────────────────────

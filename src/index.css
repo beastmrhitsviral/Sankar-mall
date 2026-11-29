@@ -46,6 +46,52 @@
   contain-intrinsic-size: auto 340px;
 }
 
+@keyframes deal-shimmer-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  55%, 100% {
+    transform: translateX(280%) skewX(-18deg);
+  }
+}
+
+.deal-shimmer-layer {
+  animation: deal-shimmer-sweep 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.deal-btn-shimmer {
+  animation: deal-shimmer-sweep 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: 0.9s;
+  will-change: transform;
+}
+
+@keyframes gold-badge-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 12px 3px rgba(245, 158, 11, 0.35);
+  }
+}
+
+.deal-badge-glow {
+  animation: gold-badge-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes reserve-subtle-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.32);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0);
+  }
+}
+
+.reserve-deal-pulse {
+  animation: reserve-subtle-pulse 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

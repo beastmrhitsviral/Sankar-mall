@@ -19,10 +19,12 @@ import {
   loadBag,
   loadBookings,
   loadCustomProducts,
+  loadLiveDeals,
   loadProductOverrides,
   loadSiteSettings,
   resetSiteSettings as storeResetSiteSettings,
   saveBag,
+  saveLiveDeals,
   saveSiteSettings as storeSaveSiteSettings,
   toggleProductStock as storeToggleProductStock,
   updateBookingStatus as storeUpdateBookingStatus,
@@ -35,19 +37,24 @@ import {
   countPendingChanges,
   mergeCatalogProducts,
 } from '../lib/catalogSync';
+import { sanitizeLiveDealPayload } from '../lib/dealsSync';
 import { testConnection } from '../lib/firebase';
 import {
   deleteCustomProductFromFirestore,
+  deleteLiveDealFromFirestore,
   publishAllPendingToFirestore,
   publishCustomProductToFirestore,
+  publishLiveDealToFirestore,
   publishProductOverrideToFirestore,
   publishSiteSettingsToFirestore,
+  subscribeLiveDeals,
   subscribePublicCatalog,
 } from '../lib/firestoreCatalog';
 import {
   BagItem,
   BookingRecord,
   BranchName,
+  LiveDeal,
   OrderStatus,
   PhotoListRequest,
   PickupSlot,
@@ -79,6 +86,10 @@ function loadPendingPublish(): PendingPublishState {
         ? parsed.overrideProductIds
         : [],
       siteSettingsDirty: Boolean(parsed.siteSettingsDirty),
+      liveDealIds: Array.isArray(parsed.liveDealIds) ? parsed.liveDealIds : [],
+      deletedLiveDealIds: Array.isArray(parsed.deletedLiveDealIds)
+        ? parsed.deletedLiveDealIds
+        : [],
     };
   } catch {
     return EMPTY_PENDING_PUBLISH;
@@ -152,6 +163,10 @@ interface StoreContextValue {
   editProductPrice: (productId: string, price: number, mrp?: number) => void;
   updateSiteSettings: (settings: SiteSettings) => SiteSettings;
   resetSiteDefaults: () => SiteSettings;
+  liveDeals: LiveDeal[];
+  saveLiveDeal: (dealInput: Omit<LiveDeal, 'id'> & { id?: string }) => LiveDeal;
+  toggleLiveDealActive: (dealId: string, active: boolean) => void;
+  deleteLiveDeal: (dealId: string) => void;
   refreshFromStorage: () => void;
   // Live Cloud Sync
   cloudSyncStatus: CloudSyncStatus;
@@ -182,6 +197,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const [cloudSiteSettings, setCloudSiteSettings] = useState<SiteSettings | null>(null);
 
+  const [localLiveDeals, setLocalLiveDeals] = useState<LiveDeal[]>(() => loadLiveDeals());
+  const [cloudLiveDeals, setCloudLiveDeals] = useState<LiveDeal[] | null>(null);
+
   const [pendingPublish, setPendingPublish] = useState<PendingPublishState>(() =>
     loadPendingPublish()
   );
@@ -191,6 +209,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [inFlightDeletedIds, setInFlightDeletedIds] = useState<string[]>([]);
   const [inFlightOverrideIds, setInFlightOverrideIds] = useState<string[]>([]);
   const [inFlightSettings, setInFlightSettings] = useState(false);
+  const [inFlightDealIds, setInFlightDealIds] = useState<string[]>([]);
+  const [inFlightDeletedDealIds, setInFlightDeletedDealIds] = useState<string[]>([]);
 
   const [bag, setBag] = useState<BagItem[]>(() => loadBag());
   const [localBookings, setLocalBookings] = useState<BookingRecord[]>(() => loadBookings());
@@ -290,6 +310,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return cloudSiteSettings ?? localSiteSettings ?? DEFAULT_SITE_SETTINGS;
   }, [cloudSiteSettings, inFlightSettings, localSiteSettings, pendingPublish.siteSettingsDirty]);
 
+  const liveDeals = useMemo(() => {
+    const baseDeals = cloudLiveDeals ?? localLiveDeals;
+    const deletedSet = new Set([
+      ...(pendingPublish.deletedLiveDealIds ?? []),
+      ...inFlightDeletedDealIds,
+    ]);
+    const localPrioritySet = new Set([
+      ...(pendingPublish.liveDealIds ?? []),
+      ...inFlightDealIds,
+    ]);
+
+    const merged: LiveDeal[] = [];
+    const seen = new Set<string>();
+
+    for (const d of localLiveDeals) {
+      if (localPrioritySet.has(d.id) && !deletedSet.has(d.id) && !d.deleted) {
+        merged.push(d);
+        seen.add(d.id);
+      }
+    }
+    for (const d of baseDeals) {
+      if (!seen.has(d.id) && !deletedSet.has(d.id) && !d.deleted) {
+        merged.push(d);
+        seen.add(d.id);
+      }
+    }
+    return merged.sort((a, b) => a.endsAt - b.endsAt);
+  }, [
+    cloudLiveDeals,
+    inFlightDealIds,
+    inFlightDeletedDealIds,
+    localLiveDeals,
+    pendingPublish.deletedLiveDealIds,
+    pendingPublish.liveDealIds,
+  ]);
+
   const bookings = localBookings;
 
   const latestRef = useRef({
@@ -298,6 +354,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localOverrides,
     products,
     localSiteSettings,
+    localLiveDeals,
     isPortalAuthorized,
   });
   latestRef.current = {
@@ -306,6 +363,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localOverrides,
     products,
     localSiteSettings,
+    localLiveDeals,
     isPortalAuthorized,
   };
 
@@ -325,6 +383,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         overrides: snap.localOverrides,
         allProducts: snap.products,
         siteSettings: snap.localSiteSettings,
+        liveDeals: snap.localLiveDeals,
         managerPin: MANAGER_PIN,
       });
       updatePending(() => EMPTY_PENDING_PUBLISH);
@@ -336,21 +395,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [updatePending]);
 
-  // 1. Validate Firestore connectivity & subscribe to real-time public storefront catalog
+  // 1. Validate Firestore connectivity & subscribe to real-time public storefront catalog & live deals
   useEffect(() => {
     void testConnection().then((ok) => {
       if (ok) {
         setCloudSyncStatus((prev) => (prev === 'connecting' ? 'live' : prev));
       }
     });
-    const unsubscribe = subscribePublicCatalog({
+    const unsubscribeCatalog = subscribePublicCatalog({
       onCustomProducts: (items) => setCloudCustomProducts(items),
       onOverrides: (overrides) => setCloudOverrides(overrides),
       onSiteSettings: (settings) => setCloudSiteSettings(settings),
       onConnected: () => setCloudSyncStatus('live'),
       onError: () => setCloudSyncStatus('error'),
     });
-    return () => unsubscribe();
+    const unsubscribeDeals = subscribeLiveDeals({
+      onDeals: (deals) => setCloudLiveDeals(deals),
+      onConnected: () => setCloudSyncStatus('live'),
+      onError: () => setCloudSyncStatus('error'),
+    });
+    return () => {
+      unsubscribeCatalog();
+      unsubscribeDeals();
+    };
   }, []);
 
   // 2. Automatically sync any queued changes as soon as portal PIN is unlocked
@@ -371,6 +438,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setBag(loadBag());
     setLocalBookings(loadBookings());
     setLocalSiteSettings(loadSiteSettings());
+    setLocalLiveDeals(loadLiveDeals());
   }, []);
 
   useEffect(() => {
@@ -382,8 +450,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const unlockManagerWithPin = useCallback((pin: string): boolean => {
     if (pin.trim() === MANAGER_PIN) {
       setManagerUnlocked(true);
+      setStaffUnlocked(true);
       if (typeof window !== 'undefined') {
         window.sessionStorage.setItem(MANAGER_SESSION_KEY, '1');
+        window.sessionStorage.setItem(STAFF_SESSION_KEY, '1');
       }
       void testConnection().then((ok) => {
         if (ok) setCloudSyncStatus('live');
@@ -395,13 +465,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const lockManager = useCallback(() => {
     setManagerUnlocked(false);
+    setStaffUnlocked(false);
     if (typeof window !== 'undefined') {
       window.sessionStorage.removeItem(MANAGER_SESSION_KEY);
+      window.sessionStorage.removeItem(STAFF_SESSION_KEY);
     }
   }, []);
 
   const unlockStaffWithPin = useCallback((pin: string): boolean => {
-    if (pin.trim() === ADMIN_PIN) {
+    const clean = pin.trim();
+    if (clean === MANAGER_PIN) {
+      setStaffUnlocked(true);
+      setManagerUnlocked(true);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(STAFF_SESSION_KEY, '1');
+        window.sessionStorage.setItem(MANAGER_SESSION_KEY, '1');
+      }
+      void testConnection().then((ok) => {
+        if (ok) setCloudSyncStatus('live');
+      });
+      return true;
+    }
+    if (clean === ADMIN_PIN) {
       setStaffUnlocked(true);
       if (typeof window !== 'undefined') {
         window.sessionStorage.setItem(STAFF_SESSION_KEY, '1');
@@ -416,8 +501,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const lockStaff = useCallback(() => {
     setStaffUnlocked(false);
+    setManagerUnlocked(false);
     if (typeof window !== 'undefined') {
       window.sessionStorage.removeItem(STAFF_SESSION_KEY);
+      window.sessionStorage.removeItem(MANAGER_SESSION_KEY);
     }
   }, []);
 
@@ -723,6 +810,134 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return defaults;
   }, [updatePending]);
 
+  const saveLiveDeal = useCallback(
+    (dealInput: Omit<LiveDeal, 'id'> & { id?: string }): LiveDeal => {
+      const id = dealInput.id && dealInput.id.trim() ? dealInput.id.trim() : `deal-${Date.now()}`;
+      const sanitized = sanitizeLiveDealPayload({ ...dealInput, id, deleted: false }, MANAGER_PIN);
+      const savedDeal: LiveDeal = {
+        id: sanitized.id,
+        title: sanitized.title,
+        offerPrice: sanitized.offerPrice,
+        originalMrp: sanitized.originalMrp,
+        discountPct: sanitized.discountPct,
+        linkedProductId: sanitized.linkedProductId,
+        linkedSectionSlug: sanitized.linkedSectionSlug,
+        badgeText: sanitized.badgeText,
+        image: sanitized.image,
+        promoVideoUrl: sanitized.promoVideoUrl,
+        endsAt: sanitized.endsAt,
+        active: sanitized.active,
+        deleted: false,
+      };
+
+      setLocalLiveDeals((prev) => {
+        const idx = prev.findIndex((d) => d.id === savedDeal.id);
+        const next =
+          idx >= 0
+            ? prev.map((d, i) => (i === idx ? savedDeal : d))
+            : [savedDeal, ...prev];
+        saveLiveDeals(next);
+        return next;
+      });
+
+      setInFlightDealIds((prev) => Array.from(new Set([...prev, savedDeal.id])));
+      setPublishStatus('publishing');
+      setPublishError(null);
+      void publishLiveDealToFirestore(savedDeal, MANAGER_PIN)
+        .then(() => {
+          setCloudSyncStatus('live');
+          setPublishStatus('published');
+          setLastPublishedAt(Date.now());
+        })
+        .catch((err) => {
+          updatePending((prev) => ({
+            ...prev,
+            liveDealIds: Array.from(new Set([...(prev.liveDealIds ?? []), savedDeal.id])),
+          }));
+          setPublishStatus('error');
+          setPublishError(parseReadableError(err, 'Could not publish live deal.'));
+        })
+        .finally(() => {
+          setInFlightDealIds((prev) => prev.filter((item) => item !== savedDeal.id));
+        });
+
+      return savedDeal;
+    },
+    [updatePending]
+  );
+
+  const toggleLiveDealActive = useCallback(
+    (dealId: string, active: boolean) => {
+      const current = liveDeals.find((d) => d.id === dealId);
+      if (!current) return;
+      const updated: LiveDeal = { ...current, active };
+
+      setLocalLiveDeals((prev) => {
+        const exists = prev.some((d) => d.id === dealId);
+        const next = exists
+          ? prev.map((d) => (d.id === dealId ? updated : d))
+          : [updated, ...prev];
+        saveLiveDeals(next);
+        return next;
+      });
+
+      setInFlightDealIds((prev) => Array.from(new Set([...prev, dealId])));
+      setPublishStatus('publishing');
+      setPublishError(null);
+      void publishLiveDealToFirestore(updated, MANAGER_PIN)
+        .then(() => {
+          setCloudSyncStatus('live');
+          setPublishStatus('published');
+          setLastPublishedAt(Date.now());
+        })
+        .catch((err) => {
+          updatePending((prev) => ({
+            ...prev,
+            liveDealIds: Array.from(new Set([...(prev.liveDealIds ?? []), dealId])),
+          }));
+          setPublishStatus('error');
+          setPublishError(parseReadableError(err, 'Could not toggle live deal status.'));
+        })
+        .finally(() => {
+          setInFlightDealIds((prev) => prev.filter((item) => item !== dealId));
+        });
+    },
+    [liveDeals, updatePending]
+  );
+
+  const deleteLiveDeal = useCallback(
+    (dealId: string) => {
+      setLocalLiveDeals((prev) => {
+        const next = prev.filter((d) => d.id !== dealId);
+        saveLiveDeals(next);
+        return next;
+      });
+
+      setInFlightDeletedDealIds((prev) => Array.from(new Set([...prev, dealId])));
+      setPublishStatus('publishing');
+      setPublishError(null);
+      void deleteLiveDealFromFirestore(dealId, MANAGER_PIN)
+        .then(() => {
+          setCloudSyncStatus('live');
+          setPublishStatus('published');
+          setLastPublishedAt(Date.now());
+        })
+        .catch((err) => {
+          updatePending((prev) => ({
+            ...prev,
+            liveDealIds: (prev.liveDealIds ?? []).filter((id) => id !== dealId),
+            deletedLiveDealIds: Array.from(new Set([...(prev.deletedLiveDealIds ?? []), dealId])),
+          }));
+          setPublishStatus('error');
+          setPublishError(parseReadableError(err, 'Could not delete live deal from store.'));
+        })
+        .finally(() => {
+          setInFlightDeletedDealIds((prev) => prev.filter((item) => item !== dealId));
+        });
+    },
+    [updatePending]
+  );
+
   const bagSummary = useMemo(() => calculateBagSummary(bag), [bag]);
 
   const contextValue = useMemo<StoreContextValue>(
@@ -759,6 +974,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       editProductPrice,
       updateSiteSettings,
       resetSiteDefaults,
+      liveDeals,
+      saveLiveDeal,
+      toggleLiveDealActive,
+      deleteLiveDeal,
       refreshFromStorage,
       cloudSyncStatus,
       publishStatus,
@@ -796,6 +1015,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       editProductPrice,
       updateSiteSettings,
       resetSiteDefaults,
+      liveDeals,
+      saveLiveDeal,
+      toggleLiveDealActive,
+      deleteLiveDeal,
       refreshFromStorage,
       cloudSyncStatus,
       publishStatus,

@@ -16,13 +16,15 @@ import {
   sanitizeProductOverridePayload,
   sanitizeSiteSettingsPayload,
 } from './catalogSync';
+import { sanitizeLiveDealPayload } from './dealsSync';
 import { OperationType, db, handleFirestoreError } from './firebase';
-import { Product, ProductOverride, SiteSettings } from './types';
+import { LiveDeal, Product, ProductOverride, SiteSettings } from './types';
 
 const CUSTOM_PRODUCTS_COL = 'custom_products';
 const PRODUCT_OVERRIDES_COL = 'product_overrides';
 const SITE_SETTINGS_COL = 'site_settings';
 const SITE_SETTINGS_DOC_ID = 'storefront';
+const LIVE_DEALS_COL = 'live_deals';
 
 export interface PublicCatalogSnapshot {
   customProducts: Product[];
@@ -269,15 +271,121 @@ export async function publishSiteSettingsToFirestore(
   }
 }
 
+export function subscribeLiveDeals(callbacks: {
+  onDeals: (deals: LiveDeal[]) => void;
+  onConnected?: () => void;
+  onError?: (err: Error) => void;
+}): Unsubscribe {
+  return onSnapshot(
+    collection(db, LIVE_DEALS_COL),
+    (snapshot) => {
+      const deals: LiveDeal[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (!d || d.deleted === true) return;
+        if (typeof d.title === 'string' && typeof d.offerPrice === 'number') {
+          deals.push({
+            id: String(d.id || docSnap.id),
+            title: d.title,
+            offerPrice: d.offerPrice,
+            originalMrp: typeof d.originalMrp === 'number' ? d.originalMrp : d.offerPrice,
+            discountPct: typeof d.discountPct === 'number' ? d.discountPct : 0,
+            linkedProductId: String(d.linkedProductId || ''),
+            linkedSectionSlug: d.linkedSectionSlug || 'chocolate',
+            badgeText: String(d.badgeText || 'HOT DEAL'),
+            image: String(d.image || ''),
+            promoVideoUrl: String(d.promoVideoUrl || ''),
+            endsAt: typeof d.endsAt === 'number' ? d.endsAt : Date.now() + 86400000,
+            active: Boolean(d.active),
+            deleted: Boolean(d.deleted),
+          });
+        }
+      });
+      deals.sort((a, b) => a.endsAt - b.endsAt);
+      callbacks.onDeals(deals);
+      callbacks.onConnected?.();
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, LIVE_DEALS_COL);
+      } catch (wrapped) {
+        callbacks.onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function publishLiveDealToFirestore(
+  deal: LiveDeal,
+  managerPin: string
+): Promise<void> {
+  const payload = sanitizeLiveDealPayload(deal, managerPin);
+  const path = `${LIVE_DEALS_COL}/${payload.id}`;
+  const ref = doc(db, LIVE_DEALS_COL, payload.id);
+
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      await updateDoc(ref, {
+        title: payload.title,
+        offerPrice: payload.offerPrice,
+        originalMrp: payload.originalMrp,
+        discountPct: payload.discountPct,
+        linkedProductId: payload.linkedProductId,
+        linkedSectionSlug: payload.linkedSectionSlug,
+        badgeText: payload.badgeText,
+        image: payload.image,
+        promoVideoUrl: payload.promoVideoUrl,
+        endsAt: payload.endsAt,
+        active: payload.active,
+        deleted: false,
+        managerPin: payload.managerPin,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteLiveDealFromFirestore(
+  dealId: string,
+  managerPin: string
+): Promise<void> {
+  const cleanId = sanitizeDocumentId(dealId);
+  const cleanPin = sanitizeManagerPin(managerPin);
+  const path = `${LIVE_DEALS_COL}/${cleanId}`;
+  const ref = doc(db, LIVE_DEALS_COL, cleanId);
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) return;
+    await updateDoc(ref, {
+      deleted: true,
+      active: false,
+      managerPin: cleanPin,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function publishAllPendingToFirestore(params: {
   pending: PendingPublishState;
   customProducts: Product[];
   overrides: Record<string, ProductOverride>;
   allProducts: Product[];
   siteSettings: SiteSettings;
+  liveDeals?: LiveDeal[];
   managerPin: string;
 }): Promise<void> {
-  const { pending, customProducts, overrides, allProducts, siteSettings, managerPin } = params;
+  const { pending, customProducts, overrides, allProducts, siteSettings, liveDeals = [], managerPin } = params;
 
   for (const id of pending.customProductIds) {
     const product = customProducts.find((p) => p.id === id);
@@ -305,5 +413,16 @@ export async function publishAllPendingToFirestore(params: {
 
   if (pending.siteSettingsDirty) {
     await publishSiteSettingsToFirestore(siteSettings, managerPin);
+  }
+
+  for (const id of pending.liveDealIds ?? []) {
+    const deal = liveDeals.find((d) => d.id === id);
+    if (deal) {
+      await publishLiveDealToFirestore(deal, managerPin);
+    }
+  }
+
+  for (const id of pending.deletedLiveDealIds ?? []) {
+    await deleteLiveDealFromFirestore(id, managerPin);
   }
 }

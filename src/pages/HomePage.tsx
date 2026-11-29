@@ -1,9 +1,10 @@
 import { useMemo, useRef } from 'react';
-import { motion, useScroll, useTransform } from 'motion/react';
+import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { ArrowRight, Camera, Clock, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { HERO_IMAGE } from '../lib/catalog';
 import { AnimatedLink } from '../components/AnimatedLink';
+import { LiveDealsSection } from '../components/LiveDealsSection';
 import { ProductCard } from '../components/ProductCard';
 import { ResilientImage } from '../components/ResilientImage';
 
@@ -15,7 +16,13 @@ export function HomePage() {
     target: heroRef,
     offset: ['start start', 'end start'],
   });
-  const heroY = useTransform(scrollYProgress, [0, 1], [0, 48]);
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 26,
+    mass: 0.35,
+  });
+  const heroY = useTransform(smoothScroll, [0, 1], [0, 72]);
+  const heroScale = useTransform(smoothScroll, [0, 1], [1.02, 1.1]);
 
   // Pick 4 trending items from distinct sections for a compact 2-per-row showcase
   const trendingProducts = useMemo(() => {
@@ -32,15 +39,15 @@ export function HomePage() {
   }, [products]);
 
   return (
-    <div className="space-y-10 sm:space-y-14 pb-16">
+    <div className="space-y-8 sm:space-y-12 pb-24 md:pb-16">
       {/* 1. Centered Hero Parallax Banner — shaded seamlessly into white with no hard bottom border */}
       <section
         ref={heroRef}
         className="relative overflow-hidden bg-slate-950 text-white"
       >
         <motion.div
-          style={{ y: heroY }}
-          className="absolute inset-x-0 -top-6 -bottom-14 pointer-events-none will-change-transform"
+          style={{ y: heroY, scale: heroScale }}
+          className="absolute inset-x-0 -top-8 -bottom-16 pointer-events-none will-change-transform origin-center"
         >
           <ResilientImage
             src={HERO_IMAGE}
@@ -55,23 +62,23 @@ export function HomePage() {
         {/* Bottom atmospheric shade feathering smoothly into page white without any line */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 sm:h-36 bg-gradient-to-b from-transparent via-white/65 to-white"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-32 bg-gradient-to-b from-transparent via-white/70 to-white"
         />
 
-        <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 pt-16 sm:pt-24 lg:pt-28 pb-28 sm:pb-36">
-          <div className="max-w-4xl mx-auto text-center flex flex-col items-center space-y-6">
+        <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 pt-12 sm:pt-20 lg:pt-24 pb-20 sm:pb-28">
+          <div className="max-w-4xl mx-auto text-center flex flex-col items-center space-y-5 sm:space-y-6">
             <p className="text-xs sm:text-sm font-semibold text-amber-300 tracking-wide">
               {siteSettings.announcementBanner}
             </p>
 
-            <h1 className="font-display text-[2.4rem] sm:text-5xl lg:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.025em] text-white drop-shadow-[0_6px_28px_rgba(2,6,23,0.65)] [text-wrap:balance]">
+            <h1 className="font-display text-[2.25rem] sm:text-5xl lg:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.025em] text-white drop-shadow-[0_6px_28px_rgba(2,6,23,0.65)] [text-wrap:balance]">
               {siteSettings.heroHeadline}
             </h1>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <AnimatedLink
                 to="/sections"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-slate-950 font-semibold text-sm shadow-lg shadow-amber-500/20 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-slate-950 font-semibold text-sm shadow-lg shadow-amber-500/20 transition-colors whitespace-nowrap shrink-0"
               >
                 <span>Browse Store Sections</span>
                 <ArrowRight className="w-4 h-4" />
@@ -79,7 +86,7 @@ export function HomePage() {
 
               <AnimatedLink
                 to="/quick-list"
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white/12 hover:bg-white/22 backdrop-blur-md border border-white/25 text-white font-medium text-sm transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/12 hover:bg-white/22 backdrop-blur-md border border-white/25 text-white font-medium text-sm transition-colors whitespace-nowrap shrink-0"
               >
                 <Camera className="w-4 h-4 text-amber-300" />
                 <span>Snap &amp; Send Paper List</span>
@@ -88,6 +95,9 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Live Flash Deals (Floating Ticker + 2-Column Split Deal Cards) */}
+      <LiveDealsSection className="-mt-12 sm:-mt-16 relative z-10" />
 
       {/* 2. Snap & Send Shopping List Highlight Card */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6">

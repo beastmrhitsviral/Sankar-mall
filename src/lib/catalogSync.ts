@@ -38,6 +38,8 @@ export interface PendingPublishState {
   deletedCustomProductIds: string[];
   overrideProductIds: string[];
   siteSettingsDirty: boolean;
+  liveDealIds?: string[];
+  deletedLiveDealIds?: string[];
 }
 
 export const EMPTY_PENDING_PUBLISH: PendingPublishState = {
@@ -45,6 +47,8 @@ export const EMPTY_PENDING_PUBLISH: PendingPublishState = {
   deletedCustomProductIds: [],
   overrideProductIds: [],
   siteSettingsDirty: false,
+  liveDealIds: [],
+  deletedLiveDealIds: [],
 };
 
 export function countPendingChanges(pending: PendingPublishState): number {
@@ -52,7 +56,9 @@ export function countPendingChanges(pending: PendingPublishState): number {
     pending.customProductIds.length +
     pending.deletedCustomProductIds.length +
     pending.overrideProductIds.length +
-    (pending.siteSettingsDirty ? 1 : 0)
+    (pending.siteSettingsDirty ? 1 : 0) +
+    (pending.liveDealIds?.length ?? 0) +
+    (pending.deletedLiveDealIds?.length ?? 0)
   );
 }
 

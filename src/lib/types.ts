@@ -101,3 +101,20 @@ export interface PhotoListRequest {
 }
 
 export type BookingRecord = StandardBooking | PhotoListRequest;
+
+export interface LiveDeal {
+  id: string;
+  title: string;
+  offerPrice: number;
+  originalMrp: number;
+  discountPct: number;
+  linkedProductId: string;
+  linkedSectionSlug: SectionSlug;
+  badgeText: string;
+  image: string;
+  promoVideoUrl: string;
+  endsAt: number;
+  active: boolean;
+  deleted?: boolean;
+}
+
