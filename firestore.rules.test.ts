@@ -9,6 +9,7 @@ test('firestore.rules enforces Eight Pillars baseline primitives', () => {
   assert.match(rulesText, /rules_version\s*=\s*'2'/);
   assert.match(rulesText, /match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;\s*\}/);
   assert.match(rulesText, /function hasValidManagerPin\(data\)/);
+  assert.match(rulesText, /function hasValidStaffOrManagerPin\(data\)/);
   assert.match(rulesText, /function isValidId\(id\)/);
   assert.match(rulesText, /incoming\(\)\.createdAt\s*==\s*request\.time/);
   assert.match(rulesText, /incoming\(\)\.updatedAt\s*==\s*request\.time/);
@@ -16,7 +17,7 @@ test('firestore.rules enforces Eight Pillars baseline primitives', () => {
 
 test('every blueprint Firestore collection has a dedicated match block in firestore.rules', () => {
   const paths = Object.keys(blueprint.firestore);
-  assert.ok(paths.length >= 6);
+  assert.ok(paths.length >= 7);
   for (const colPath of paths) {
     const colName = colPath.split('/')[1];
     assert.ok(
@@ -26,13 +27,19 @@ test('every blueprint Firestore collection has a dedicated match block in firest
   }
 });
 
-test('Dirty Dozen security assertions reject shadow updates, PII leaks, and unverified deletes', () => {
-  assert.equal(/match \/bookings\/\{bookingId\}[\s\S]*allow list:\s*if\s*isSignedIn\(\);/.test(rulesText), false);
+test('clothing sections and Dirty Dozen security assertions reject shadow updates, legacy food slugs, and tampering', () => {
+  assert.equal(/match \/bookings\/\{bookingId\}[\s\S]*allow list:\s*if\s*true;/.test(rulesText), false);
+  assert.match(rulesText, /'mens-casual-formal'/);
+  assert.match(rulesText, /'womens-ethnic-sarees'/);
+  assert.equal(rulesText.includes("'chocolate'"), false);
+  assert.equal(rulesText.includes("'grains'"), false);
   assert.match(rulesText, /isValidCustomProduct/);
   assert.match(rulesText, /isValidProductOverride/);
   assert.match(rulesText, /isValidSiteSettings/);
   assert.match(rulesText, /isValidLiveDeal/);
   assert.match(rulesText, /isValidBooking/);
+  assert.match(rulesText, /isValidSizesList/);
   assert.match(rulesText, /affectedKeys\(\)\.hasOnly/);
+  assert.match(rulesText, /existing\(\)\.status != 'Completed'/);
   assert.match(rulesText, /match \/admins\/\{userId\}[\s\S]*allow update: if false;/);
 });

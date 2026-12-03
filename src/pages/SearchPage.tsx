@@ -9,7 +9,7 @@ import { AnimatedLink } from '../components/AnimatedLink';
 import { ResilientImage } from '../components/ResilientImage';
 
 export function SearchPage() {
-  const { products } = useStore();
+  const { products, siteSettings } = useStore();
   const { animatedNavigate } = useMotionNav();
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -54,9 +54,8 @@ export function SearchPage() {
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-14 space-y-6">
-      {/* Search Bar & Relatable Products Box immediately below the Shankar Mall top bar */}
       <section className="space-y-3.5 relative">
-        <h1 className="sr-only">Search Shankar Mall Products</h1>
+        <h1 className="sr-only">Search {siteSettings.mallName} Clothing Catalog</h1>
 
         <motion.div
           initial={{ opacity: 0, scale: 0.9, y: -22 }}
@@ -67,7 +66,7 @@ export function SearchPage() {
           <form
             onSubmit={handleSubmit}
             role="search"
-            aria-label="Full store product search"
+            aria-label="Full fashion catalog search"
             className="w-full"
           >
             <div className="flex flex-col sm:flex-row items-stretch gap-2.5 p-2 rounded-2xl bg-white border-2 border-slate-200 focus-within:border-[#1E3A8A] shadow-sm transition-colors">
@@ -79,8 +78,8 @@ export function SearchPage() {
                   enterKeyHint="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search chocolate, dresses, toys, skin care, snacks, grains..."
-                  aria-label="Search store products"
+                  placeholder="Search shirts, sarees, kurtis, jeans, kids wear, jackets..."
+                  aria-label="Search clothing items"
                   className="w-full h-12 sm:h-13 pl-11 pr-10 bg-transparent text-base sm:text-lg text-slate-900 placeholder:text-slate-400 outline-none"
                 />
                 {query && (
@@ -108,12 +107,11 @@ export function SearchPage() {
             </div>
           </form>
 
-          {/* Relatable Products Box shown directly underneath Search while typing */}
           <AnimatePresence>
             {query.trim().length > 0 && (
               <motion.div
                 role="region"
-                aria-label="Relatable products"
+                aria-label="Matching outfits"
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
@@ -122,7 +120,7 @@ export function SearchPage() {
               >
                 <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-700">
-                    Relatable Products ({relatableMatches.length})
+                    Matching Styles ({relatableMatches.length})
                   </span>
                   {relatableMatches.length > 0 && (
                     <button
@@ -132,7 +130,7 @@ export function SearchPage() {
                       }
                       className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A8A] hover:underline cursor-pointer"
                     >
-                      <span>See all products</span>
+                      <span>See all outfits</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -140,7 +138,7 @@ export function SearchPage() {
 
                 {relatableMatches.length === 0 ? (
                   <div className="p-4 text-xs sm:text-sm text-slate-500">
-                    No direct matches for &ldquo;{query.trim()}&rdquo;. Try tapping a section tag below.
+                    No direct matches for &ldquo;{query.trim()}&rdquo;. Try tapping a clothing section below.
                   </div>
                 ) : (
                   <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
@@ -186,7 +184,6 @@ export function SearchPage() {
           </AnimatePresence>
         </motion.div>
 
-        {/* Quick Section Filter Chips */}
         <motion.div
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
@@ -198,7 +195,7 @@ export function SearchPage() {
               key={s.slug}
               type="button"
               onClick={() =>
-                animatedNavigate(`/search-results?q=${encodeURIComponent(s.name)}`)
+                animatedNavigate(`/category/${s.slug}`)
               }
               className="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -208,7 +205,6 @@ export function SearchPage() {
         </motion.div>
       </section>
 
-      {/* Bottom Showcase: Product Images & Names */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -218,8 +214,8 @@ export function SearchPage() {
         <div className="flex items-center justify-between gap-4">
           <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
             {query.trim()
-              ? `Matching Products (${showcaseProducts.length})`
-              : 'Popular Store Products'}
+              ? `Matching Styles (${showcaseProducts.length})`
+              : 'Popular Fashion Picks'}
           </h2>
           {query.trim() && showcaseProducts.length > 0 && (
             <button
@@ -238,27 +234,27 @@ export function SearchPage() {
         {showcaseProducts.length === 0 ? (
           <div className="py-12 text-center rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
             <p className="font-display text-base font-semibold text-slate-900">
-              No products matched &ldquo;{query}&rdquo;
+              No outfits matched &ldquo;{query}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-slate-500">
-              Try searching a section name or press Search to browse the catalog.
+              Try searching a clothing keyword or tap a section above.
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-            {showcaseProducts.map((product) => (
+            {showcaseProducts.map((product, idx) => (
               <AnimatedLink
                 key={product.id}
                 to={`/product/${product.slug}`}
-                className="cv-auto group bg-white border border-slate-200/90 rounded-xl overflow-hidden hover:-translate-y-0.5 hover:shadow-md transition-[transform,box-shadow] duration-200 flex flex-col"
+                className="group bg-white border border-slate-200/90 rounded-xl overflow-hidden hover:-translate-y-0.5 hover:shadow-md transition-[transform,box-shadow] duration-200 flex flex-col"
               >
-                <div className="relative aspect-[4/3] bg-slate-50 overflow-hidden">
+                <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
                   <ResilientImage
                     src={product.image}
                     alt={product.name}
                     fallbackTitle={product.name}
-                    loading="lazy"
-                    className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
+                    loading={idx < 8 ? 'eager' : 'lazy'}
+                    className={`w-full h-full object-cover object-[50%_20%] transition-transform duration-300 ease-out group-hover:scale-[1.03] ${
                       !product.inStock ? 'opacity-65 grayscale-[25%]' : ''
                     }`}
                   />
@@ -272,8 +268,8 @@ export function SearchPage() {
                   <p className="text-sm font-semibold text-slate-900 line-clamp-2 group-hover:text-[#1E3A8A] transition-colors leading-snug">
                     {product.name}
                   </p>
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span className="truncate">{product.unit}</span>
+                  <div className="flex items-center justify-between text-xs text-slate-500 gap-2">
+                    <span className="truncate">{product.brand}</span>
                     <span className="font-mono font-semibold text-slate-900 tabular-nums shrink-0">
                       {formatINR(product.price)}
                     </span>

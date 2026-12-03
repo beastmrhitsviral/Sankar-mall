@@ -2,206 +2,344 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SITE_SETTINGS,
+  StorageLike,
+  addBagItem,
   addCustomProduct,
   buildCustomerNotifyWhatsAppUrl,
   buildStoreWhatsAppUrl,
   calculateBagSummary,
-  createPhotoListRequest,
   createStandardBooking,
   findBookingsByQuery,
+  generatePickupCode,
+  loadBag,
   loadBookings,
   loadProducts,
   loadSiteSettings,
+  removeBagItem,
   resetMemoryStorageForTests,
   resetSiteSettings,
+  sanitizeBagItems,
+  saveBag,
   saveSiteSettings,
   toggleProductStock,
+  updateBagItemQuantity,
   updateBookingStatus,
+  updateProductDetails,
   updateProductPrice,
   validateIndianPhone,
 } from './bookingStore';
 import { searchProducts } from './catalog';
 import { generateQrMatrix } from './qr';
 
-test('pre-seeds 3 Dhanbad demo orders on fresh load', () => {
+test('pre-seeds 3 Dhanbad fashion express pickup bookings on fresh load', () => {
   resetMemoryStorageForTests();
   const bookings = loadBookings();
   assert.equal(bookings.length, 3);
-  assert.equal(bookings[0].id, '#SM-8412');
-  assert.equal(bookings[1].kind, 'photo-list');
-  assert.ok(bookings[1].photoDataUrl?.startsWith('data:image/'));
+  assert.equal(bookings[0].id, '#SM-4829');
+  assert.equal(bookings[0].pickupCode, '4829');
+  assert.equal(bookings[0].kind, 'standard');
 });
 
-test('phone validation enforces 10-digit numbers', () => {
+test('phone validation enforces 10-digit numbers when provided', () => {
   assert.equal(validateIndianPhone('9835123456'), true);
   assert.equal(validateIndianPhone('+91 9835123456'), true);
   assert.equal(validateIndianPhone('12345'), false);
   assert.equal(validateIndianPhone(''), false);
 });
 
-test('standard quick-book creates #SM-XXXX pass, persists, and looks up by ID & phone', () => {
+test('generatePickupCode returns unique 4-digit codes', () => {
+  const code = generatePickupCode(['4829', '#SM-3914', '5108']);
+  assert.match(code, /^\d{4}$/);
+  assert.notEqual(code, '4829');
+  assert.notEqual(code, '3914');
+  assert.notEqual(code, '5108');
+});
+
+test('zero-login fashion booking generates 4-digit pickupCode even without phone and supports status transitions', () => {
   resetMemoryStorageForTests();
   const booking = createStandardBooking({
     customerName: 'Priya Sinha',
-    phone: '9934011223',
     branch: 'Hirapur - Hari Mandir Road',
     pickupSlot: 'Within 2 Hours',
     items: [
       {
         productId: 'prod-1',
-        slug: 'india-gate-classic-basmati-5kg',
-        name: 'Royal Aged Basmati Rice',
-        brand: 'India Gate Classic',
-        variant: '5 kg Bag',
-        price: 785,
-        mrp: 940,
-        image: '/src/assets/images/cat_staples_groceries_1795533366629.jpg',
+        slug: 'royal-oxford-slim-cotton-shirt',
+        name: 'Royal Oxford Slim Cotton Shirt',
+        brand: 'Elements Menswear',
+        variant: 'L',
+        price: 1349,
+        mrp: 1899,
+        image:
+          'https://images.unsplash.com/photo-1580657018950-c7f7d6a6d990?auto=format&fit=crop&w=800&q=80',
         quantity: 2,
       },
     ],
   });
 
-  assert.match(booking.id, /^#SM-\d{4}$/);
-  assert.equal(booking.subtotal, 1570);
-  assert.equal(booking.savings, 310);
+  assert.match(booking.pickupCode, /^\d{4}$/);
+  assert.equal(booking.id, `#SM-${booking.pickupCode}`);
+  assert.equal(booking.phone, undefined);
+  assert.equal(booking.subtotal, 2698);
+  assert.equal(booking.savings, 1100);
 
-  const byId = findBookingsByQuery(booking.id);
-  assert.equal(byId.length, 1);
-  assert.equal(byId[0].customerName, 'Priya Sinha');
+  const by4DigitCode = findBookingsByQuery(booking.pickupCode);
+  assert.equal(by4DigitCode.length, 1);
+  assert.equal(by4DigitCode[0].customerName, 'Priya Sinha');
 
-  const byPhone = findBookingsByQuery('9934011223');
-  assert.equal(byPhone.length, 1);
+  const byFormattedId = findBookingsByQuery(booking.id);
+  assert.equal(byFormattedId.length, 1);
 
-  const waUrl = buildStoreWhatsAppUrl(booking);
-  assert.ok(waUrl.startsWith('https://wa.me/918102800129?text='));
-  assert.ok(decodeURIComponent(waUrl).includes(booking.id));
-});
+  const afterPacking = updateBookingStatus(booking.id, 'Packing');
+  assert.equal(afterPacking.find((b) => b.id === booking.id)?.status, 'Packing');
 
-test('photo list request persists Base64 photo & text and supports admin status transitions', () => {
-  resetMemoryStorageForTests();
-  const listReq = createPhotoListRequest({
-    customerName: 'Manoj Tiwari',
-    phone: '9835500112',
-    branch: 'Rangatand - Near Railway Station',
-    pickupSlot: 'Today Evening 5-8 PM',
-    listText: 'Atta 10kg\nMustard Oil 2L',
-    photoDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
-    photoFileName: 'handwritten.png',
-  });
-
-  assert.equal(listReq.kind, 'photo-list');
-  assert.equal(listReq.status, 'Pending');
-
-  const afterPacking = updateBookingStatus(listReq.id, 'Packing');
-  const updated = afterPacking.find((b) => b.id === listReq.id);
-  assert.equal(updated?.status, 'Packing');
-
-  const afterReady = updateBookingStatus(listReq.id, 'Ready');
-  const readyRecord = afterReady.find((b) => b.id === listReq.id);
+  const afterReady = updateBookingStatus(booking.id, 'Ready');
+  const readyRecord = afterReady.find((b) => b.id === booking.id);
   assert.equal(readyRecord?.status, 'Ready');
 
   if (readyRecord) {
     const notifyUrl = buildCustomerNotifyWhatsAppUrl(readyRecord);
-    assert.ok(notifyUrl.startsWith('https://wa.me/919835500112?text='));
-    assert.ok(decodeURIComponent(notifyUrl).includes('READY FOR PICKUP'));
+    assert.ok(notifyUrl.includes(booking.pickupCode));
+    assert.ok(decodeURIComponent(notifyUrl).includes('PACKED & READY FOR PICKUP'));
   }
 
-  const afterCompleted = updateBookingStatus(listReq.id, 'Completed');
-  const completedRecord = afterCompleted.find((b) => b.id === listReq.id);
-  assert.equal(completedRecord?.status, 'Completed');
+  const afterCompleted = updateBookingStatus(booking.id, 'Completed');
+  assert.equal(afterCompleted.find((b) => b.id === booking.id)?.status, 'Completed');
+
+  const waUrl = buildStoreWhatsAppUrl(booking);
+  assert.ok(waUrl.startsWith('https://wa.me/918102800129?text='));
+  assert.ok(decodeURIComponent(waUrl).includes(booking.pickupCode));
 });
 
-test('calculateBagSummary and addCustomProduct work cleanly', () => {
+test('calculateBagSummary and addCustomProduct with size-wise pricing work cleanly', () => {
   resetMemoryStorageForTests();
   const summary = calculateBagSummary([
     {
       productId: 'p1',
       slug: 'p1',
-      name: 'Tea',
-      brand: 'Brand',
-      variant: '250g',
-      price: 400,
-      mrp: 500,
+      name: 'Cotton Linen Shirt',
+      brand: 'Shankar Studio',
+      variant: 'XL',
+      price: 1299,
+      mrp: 1799,
       image: '',
-      quantity: 3,
+      quantity: 2,
     },
   ]);
-  assert.equal(summary.itemCount, 3);
-  assert.equal(summary.subtotal, 1200);
-  assert.equal(summary.savings, 300);
+  assert.equal(summary.itemCount, 2);
+  assert.equal(summary.subtotal, 2598);
+  assert.equal(summary.savings, 1000);
 
   const initialCount = loadProducts().length;
-  assert.equal(initialCount, 32);
+  assert.equal(initialCount, 20);
 
   const created = addCustomProduct({
-    name: 'Belgian Hazelnut Chocolate Box',
-    brand: 'Shankar Chocolatier',
-    sectionSlug: 'chocolate',
-    price: 580,
-    mrp: 680,
-    unit: '250 g Box',
-    variants: ['250 g Box'],
+    name: 'Bandhgala Velvet Blazer',
+    brand: 'Shankar Heritage',
+    sectionSlug: 'festive-winter',
+    price: 3999,
+    mrp: 5499,
+    unit: 'Poly-Velvet Blend',
+    variants: ['M', 'L', 'XL'],
+    sizes: [
+      { size: 'M', price: 3799, mrp: 5299, inStock: true },
+      { size: 'L', price: 3999, mrp: 5499, inStock: true },
+      { size: 'XL', price: 4199, mrp: 5699, inStock: false },
+    ],
     inStock: true,
-    image: '/src/assets/images/cat_chocolate_1795655840303.jpg',
-    description: 'Assorted roasted hazelnut pralines.',
-    aisleLocation: 'Chocolate Section · Bay C1',
-    highlights: ['Pure cocoa butter'],
+    image:
+      'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80',
+    description: 'Tailored velvet bandhgala jacket for wedding evenings.',
+    aisleLocation: '3rd Floor · Festive Collections',
+    highlights: ['Structured shoulder'],
   });
 
   const nextProducts = loadProducts();
-  assert.equal(nextProducts.length, 33);
+  assert.equal(nextProducts.length, 21);
   assert.equal(nextProducts[0].id, created.id);
+  assert.equal(nextProducts[0].sizes?.length, 3);
+  assert.equal(nextProducts[0].sizes?.[2].inStock, false);
 });
 
-test('manager stock toggle, price override, and site settings persist cleanly', () => {
+test('manager stock toggle, size-wise detail edits, and site settings with storeFloors persist cleanly', () => {
   resetMemoryStorageForTests();
 
   const outStockList = toggleProductStock('prod-1', false);
   const p1Out = outStockList.find((p) => p.id === 'prod-1');
   assert.equal(p1Out?.inStock, false);
 
-  const priceUpdatedList = updateProductPrice('prod-1', 310, 399);
+  const priceUpdatedList = updateProductPrice('prod-1', 1199, 1799);
   const p1Price = priceUpdatedList.find((p) => p.id === 'prod-1');
-  assert.equal(p1Price?.price, 310);
-  assert.equal(p1Price?.mrp, 399);
-  assert.equal(p1Price?.inStock, false);
+  assert.equal(p1Price?.price, 1199);
+  assert.equal(p1Price?.mrp, 1799);
 
-  const reEnabled = toggleProductStock('prod-1', true);
-  assert.equal(reEnabled.find((p) => p.id === 'prod-1')?.inStock, true);
+  const detailsUpdated = updateProductDetails('prod-1', {
+    sizes: [
+      { size: 'M', price: 1199, mrp: 1699, inStock: true },
+      { size: 'L', price: 1299, mrp: 1799, inStock: true },
+      { size: 'XL', price: 1399, mrp: 1899, inStock: false },
+    ],
+    inStock: true,
+  });
+  const p1Edited = detailsUpdated.find((p) => p.id === 'prod-1');
+  assert.equal(p1Edited?.inStock, true);
+  assert.equal(p1Edited?.sizes?.[1].price, 1299);
+  assert.equal(p1Edited?.sizes?.[2].inStock, false);
 
   assert.deepEqual(loadSiteSettings(), DEFAULT_SITE_SETTINGS);
   const saved = saveSiteSettings({
+    mallName: 'Shankar Fashion Galleria',
+    tagline: 'Dhanbad’s Express Fashion Counter',
+    storeFloors: ['Ground Floor · Sarees', '1st Floor · Menswear'],
     heroHeadline: 'Festive Weekend Pickup Open!',
-    announcementBanner: 'Free Jaggery Bar on ₹1,000+ Orders',
-    openingHours: '8:30 AM – 10:00 PM',
+    announcementBanner: 'Flat 25% Off Festive Kurtas · Show 4-Digit Code',
+    openingHours: '9:00 AM – 10:00 PM',
   });
-  assert.equal(saved.heroHeadline, 'Festive Weekend Pickup Open!');
-  assert.equal(loadSiteSettings().openingHours, '8:30 AM – 10:00 PM');
+  assert.equal(saved.mallName, 'Shankar Fashion Galleria');
+  assert.equal(saved.storeFloors.length, 2);
+  assert.equal(loadSiteSettings().openingHours, '9:00 AM – 10:00 PM');
 
   const reset = resetSiteSettings();
   assert.deepEqual(reset, DEFAULT_SITE_SETTINGS);
 });
 
 test('QR matrix generator produces valid 21x21 grid with finder squares', () => {
-  const matrix = generateQrMatrix('#SM-8412');
+  const matrix = generateQrMatrix('#SM-4829');
   assert.equal(matrix.length, 21);
   assert.equal(matrix[0].length, 21);
-  // Top-left finder corner
   assert.equal(matrix[0][0], true);
   assert.equal(matrix[3][3], true);
   assert.equal(matrix[1][1], false);
 });
 
-test('searchProducts matches relatable multi-word & section queries and retains out-of-stock products', () => {
+test('searchProducts matches fashion queries and retains out-of-stock garments', () => {
   resetMemoryStorageForTests();
-  toggleProductStock('prod-1', false);
+  toggleProductStock('prod-5', false);
   const products = loadProducts();
 
-  const chocoResults = searchProducts(products, 'dark chocolate');
-  const outItem = chocoResults.find((p) => p.id === 'prod-1');
-  assert.ok(outItem, 'Out of stock product should still be included in search results');
+  const sareeResults = searchProducts(products, 'banarasi saree');
+  const outItem = sareeResults.find((p) => p.id === 'prod-5');
+  assert.ok(outItem, 'Out of stock saree should still appear in search results');
   assert.equal(outItem?.inStock, false);
 
-  const sectionResults = searchProducts(products, 'women dress');
-  assert.ok(sectionResults.length >= 4);
+  const denimResults = searchProducts(products, 'jeans');
+  assert.ok(denimResults.length >= 2);
+});
+
+test('cart starts empty by default, supports adding when items are already in cart, and prevents duplicate or corrupt entries', () => {
+  resetMemoryStorageForTests();
+  assert.deepEqual(loadBag(), []);
+
+  let bag = addBagItem([], {
+    productId: 'prod-1',
+    slug: 'royal-oxford-slim-cotton-shirt',
+    name: 'Royal Oxford Slim Cotton Shirt',
+    brand: 'Elements Menswear',
+    variant: 'M',
+    price: 1349,
+    mrp: 1899,
+    image: 'https://example.com/shirt.jpg',
+    quantity: 1,
+  });
+  assert.equal(bag.length, 1);
+
+  // Add second distinct garment while first is already in bag
+  bag = addBagItem(bag, {
+    productId: 'prod-12',
+    slug: 'indigo-stretch-tapered-jeans',
+    name: 'Indigo Stretch Tapered Jeans',
+    brand: 'Dhanbad Denim Co.',
+    variant: '32',
+    price: 1599,
+    mrp: 2299,
+    image: 'https://example.com/jeans.jpg',
+    quantity: 1,
+  });
+  assert.equal(bag.length, 2);
+
+  // Add same product in a different size while both items are already in bag
+  bag = addBagItem(bag, {
+    productId: 'prod-1',
+    slug: 'royal-oxford-slim-cotton-shirt',
+    name: 'Royal Oxford Slim Cotton Shirt',
+    brand: 'Elements Menswear',
+    variant: 'L',
+    price: 1399,
+    mrp: 1899,
+    image: 'https://example.com/shirt.jpg',
+    quantity: 2,
+  });
+  assert.equal(bag.length, 3);
+
+  // Add same product + same size increments quantity rather than creating duplicate line
+  bag = addBagItem(bag, {
+    productId: 'prod-1',
+    slug: 'royal-oxford-slim-cotton-shirt',
+    name: 'Royal Oxford Slim Cotton Shirt',
+    brand: 'Elements Menswear',
+    variant: 'M',
+    price: 1349,
+    mrp: 1899,
+    image: 'https://example.com/shirt.jpg',
+    quantity: 1,
+  });
+  assert.equal(bag.length, 3);
+  assert.equal(bag.find((i) => i.productId === 'prod-1' && i.variant === 'M')?.quantity, 2);
+  assert.equal(calculateBagSummary(bag).itemCount, 5);
+
+  // Update quantity down to 0 removes the entry
+  bag = updateBagItemQuantity(bag, 'prod-12', '32', -1);
+  assert.equal(bag.length, 2);
+  bag = removeBagItem(bag, 'prod-1', 'L');
+  assert.equal(bag.length, 1);
+
+  // sanitizeBagItems cleans up corrupt/zero-qty entries and merges duplicates
+  const sanitized = sanitizeBagItems([
+    { productId: 'prod-1', variant: 'M', price: 1349, mrp: 1899, quantity: 1 },
+    { productId: 'prod-1', variant: 'M', price: 1349, mrp: 1899, quantity: 2 },
+    { productId: 'bad-zero', variant: 'S', price: 500, mrp: 700, quantity: 0 },
+    { productId: '', variant: 'L', price: 500, mrp: 700, quantity: 1 },
+    null,
+  ]);
+  assert.equal(sanitized.length, 1);
+  assert.equal(sanitized[0].quantity, 3);
+});
+
+test('saveBag falls back gracefully when localStorage quota is exceeded with large data URI images', () => {
+  const store = new Map<string, string>();
+  const quotaStorage: StorageLike = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => {
+      if (value.length > 3000) {
+        throw new Error('QuotaExceededError');
+      }
+      store.set(key, value);
+    },
+    removeItem: (key) => {
+      store.delete(key);
+    },
+  };
+
+  const hugeBase64Image = `data:image/jpeg;base64,${'A'.repeat(5000)}`;
+  saveBag(
+    [
+      {
+        productId: 'custom-1',
+        slug: 'custom-1',
+        name: 'Custom Silk Kurta',
+        brand: 'Shankar Studio',
+        variant: 'L',
+        price: 1999,
+        mrp: 2499,
+        image: hugeBase64Image,
+        quantity: 1,
+      },
+    ],
+    quotaStorage
+  );
+
+  const reloaded = loadBag(quotaStorage);
+  assert.equal(reloaded.length, 1);
+  assert.equal(reloaded[0].productId, 'custom-1');
+  assert.equal(reloaded[0].image, '');
 });

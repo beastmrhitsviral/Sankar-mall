@@ -2,7 +2,7 @@
   "entities": {
     "CustomProduct": {
       "title": "CustomProduct",
-      "description": "Storefront catalog product created and published by a store manager.",
+      "description": "Clothing & fashion storefront product created and published by a store manager.",
       "type": "object",
       "properties": {
         "id": {
@@ -20,46 +20,48 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 140,
-          "description": "Product display name"
+          "description": "Garment display name"
         },
         "brand": {
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "description": "Brand name"
+          "description": "Fashion brand or label"
         },
         "sectionSlug": {
           "type": "string",
           "enum": [
-            "chocolate",
-            "women-dress",
-            "men-dress",
-            "decorations-things",
-            "toys",
-            "skin-care",
-            "snacks-and-biscuits",
-            "grains"
+            "mens-casual-formal",
+            "womens-ethnic-sarees",
+            "womens-western",
+            "denim-trousers",
+            "kids-fashion",
+            "festive-winter"
           ],
           "maxLength": 40,
-          "description": "Department section slug"
+          "description": "Clothing section slug"
         },
         "price": {
           "type": "number",
-          "description": "Selling price in INR"
+          "description": "Default or starting selling price in INR"
         },
         "mrp": {
           "type": "number",
-          "description": "Maximum retail price in INR"
+          "description": "Default or starting MRP in INR"
         },
         "unit": {
           "type": "string",
           "minLength": 1,
           "maxLength": 60,
-          "description": "Pack unit label"
+          "description": "Fabric or fit summary label"
         },
         "variants": {
           "type": "array",
-          "description": "Available pack/size variants"
+          "description": "Available size labels"
+        },
+        "sizes": {
+          "type": "array",
+          "description": "Multi-size pricing objects ({ size, price, mrp, inStock })"
         },
         "inStock": {
           "type": "boolean",
@@ -71,26 +73,26 @@
         },
         "deleted": {
           "type": "boolean",
-          "description": "Soft-delete flag to hide removed custom products across devices"
+          "description": "Soft-delete flag to hide removed clothing products across devices"
         },
         "image": {
           "type": "string",
           "maxLength": 250000,
-          "description": "Asset path, image URL, or compressed JPEG thumbnail data URL"
+          "description": "Image URL or compressed JPEG thumbnail data URL"
         },
         "description": {
           "type": "string",
           "maxLength": 600,
-          "description": "Short product description"
+          "description": "Short garment description"
         },
         "aisleLocation": {
           "type": "string",
           "maxLength": 120,
-          "description": "Store aisle location"
+          "description": "Mall floor and rack location"
         },
         "highlights": {
           "type": "array",
-          "description": "Key product bullet highlights"
+          "description": "Key garment bullet highlights"
         },
         "managerPin": {
           "type": "string",
@@ -138,7 +140,7 @@
     },
     "ProductOverride": {
       "title": "ProductOverride",
-      "description": "Published stock status and price/MRP overrides for catalog items.",
+      "description": "Published stock, size-wise pricing, and garment metadata overrides for catalog items.",
       "type": "object",
       "properties": {
         "productId": {
@@ -158,6 +160,44 @@
         "mrp": {
           "type": "number",
           "description": "Optional overridden MRP in INR"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Optional overridden garment name"
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Optional overridden brand"
+        },
+        "sectionSlug": {
+          "type": "string",
+          "enum": [
+            "mens-casual-formal",
+            "womens-ethnic-sarees",
+            "womens-western",
+            "denim-trousers",
+            "kids-fashion",
+            "festive-winter"
+          ],
+          "maxLength": 40,
+          "description": "Optional overridden clothing section slug"
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Optional overridden image URL or compressed thumbnail"
+        },
+        "sizes": {
+          "type": "array",
+          "description": "Optional overridden multi-size pricing list"
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Optional soft-delete flag for catalog reset"
         },
         "managerPin": {
           "type": "string",
@@ -192,9 +232,25 @@
     },
     "SiteSettingsDoc": {
       "title": "SiteSettingsDoc",
-      "description": "Published storefront headline, announcement banner, and opening hours.",
+      "description": "Published storefront mall name, tagline, store floors, headline, banner, and hours.",
       "type": "object",
       "properties": {
+        "mallName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Customized mall brand title"
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Storefront fashion mall tagline"
+        },
+        "storeFloors": {
+          "type": "array",
+          "description": "Mall floor and wing directory lines"
+        },
         "heroHeadline": {
           "type": "string",
           "minLength": 1,
@@ -276,17 +332,23 @@
     },
     "Booking": {
       "title": "Booking",
-      "description": "Customer Click & Collect pickup reservation or photo list order containing PII.",
+      "description": "Zero-login Express Counter Pickup Code reservation token.",
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
           "maxLength": 32,
-          "description": "Booking pass ID"
+          "description": "Display reservation ID (e.g. #SM-4829)"
+        },
+        "pickupCode": {
+          "type": "string",
+          "pattern": "^[0-9]{4}$",
+          "maxLength": 8,
+          "description": "4-digit numeric Express Counter Pickup Code"
         },
         "kind": {
           "type": "string",
-          "enum": ["standard", "photo-list"],
+          "enum": ["standard"],
           "maxLength": 20,
           "description": "Booking type"
         },
@@ -294,13 +356,7 @@
           "type": "string",
           "minLength": 2,
           "maxLength": 100,
-          "description": "Customer full name"
-        },
-        "phone": {
-          "type": "string",
-          "pattern": "^[0-9]{10}$",
-          "maxLength": 15,
-          "description": "10-digit WhatsApp mobile number"
+          "description": "Customer first/display name for counter pickup callout"
         },
         "branch": {
           "type": "string",
@@ -323,14 +379,9 @@
           "maxLength": 20,
           "description": "Fulfillment status"
         },
-        "ownerUid": {
-          "type": "string",
-          "maxLength": 128,
-          "description": "UID of signed-in creator"
-        },
         "items": {
           "type": "array",
-          "description": "Reserved bag items"
+          "description": "Reserved garments with chosen size and size-wise price"
         },
         "subtotal": {
           "type": "number",
@@ -344,24 +395,11 @@
           "type": "number",
           "description": "Customer savings in INR"
         },
-        "listText": {
+        "managerPin": {
           "type": "string",
-          "maxLength": 2000,
-          "description": "Typed photo-list items"
-        },
-        "photoDataUrl": {
-          "type": "string",
-          "maxLength": 250000,
-          "description": "Compressed shopping list photo"
-        },
-        "photoFileName": {
-          "type": "string",
-          "maxLength": 160,
-          "description": "Uploaded file name"
-        },
-        "estimatedItemsCount": {
-          "type": "number",
-          "description": "Estimated item count"
+          "maxLength": 16,
+          "pattern": "^[0-9]+$",
+          "description": "Optional staff/manager PIN during counter status transition"
         },
         "createdAt": {
           "type": "string",
@@ -376,14 +414,17 @@
       },
       "required": [
         "id",
+        "pickupCode",
         "kind",
         "customerName",
-        "phone",
         "branch",
         "pickupSlot",
         "paymentMode",
         "status",
-        "ownerUid",
+        "items",
+        "subtotal",
+        "totalMrp",
+        "savings",
         "createdAt",
         "updatedAt"
       ]
@@ -422,20 +463,23 @@
           "maxLength": 128,
           "description": "Optional linked product ID"
         },
+        "dealSize": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional linked garment size"
+        },
         "linkedSectionSlug": {
           "type": "string",
           "enum": [
-            "chocolate",
-            "women-dress",
-            "men-dress",
-            "decorations-things",
-            "toys",
-            "skin-care",
-            "snacks-and-biscuits",
-            "grains"
+            "mens-casual-formal",
+            "womens-ethnic-sarees",
+            "womens-western",
+            "denim-trousers",
+            "kids-fashion",
+            "festive-winter"
           ],
           "maxLength": 40,
-          "description": "Linked store section slug"
+          "description": "Linked clothing section slug"
         },
         "badgeText": {
           "type": "string",
@@ -501,20 +545,44 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LegacyProduct": {
+      "title": "LegacyProduct",
+      "description": "Legacy catalog product document supported for soft-delete cleanup during catalog reset.",
+      "type": "object",
+      "properties": {
+        "deleted": {
+          "type": "boolean",
+          "description": "Soft-delete flag"
+        },
+        "managerPin": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[0-9]+$",
+          "description": "Store manager portal authorization PIN"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp"
+        }
+      },
+      "required": ["deleted", "managerPin", "updatedAt"]
     }
   },
   "firestore": {
     "/custom_products/{productId}": {
       "schema": { "$ref": "#/entities/CustomProduct" },
-      "description": "Publicly readable custom catalog products published by store managers."
+      "description": "Publicly readable clothing catalog products published by store managers."
     },
     "/product_overrides/{productId}": {
       "schema": { "$ref": "#/entities/ProductOverride" },
-      "description": "Publicly readable live stock and price overrides for catalog products."
+      "description": "Publicly readable live stock, size-wise pricing, and garment overrides."
     },
     "/site_settings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteSettingsDoc" },
-      "description": "Publicly readable storefront headline, banner, and opening hours configuration."
+      "description": "Publicly readable mall name, tagline, store floors, headline, banner, and hours."
     },
     "/live_deals/{dealId}": {
       "schema": { "$ref": "#/entities/LiveDeal" },
@@ -526,7 +594,11 @@
     },
     "/bookings/{bookingId}": {
       "schema": { "$ref": "#/entities/Booking" },
-      "description": "Customer Click & Collect pickup bookings with strict owner and admin isolation."
+      "description": "Zero-PII Express Pickup Code reservations synced live across customer and counter screens."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/LegacyProduct" },
+      "description": "Legacy product collection cleaned via PIN-authorized soft-delete during catalog reset."
     }
   }
 }

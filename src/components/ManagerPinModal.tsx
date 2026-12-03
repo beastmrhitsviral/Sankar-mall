@@ -94,10 +94,10 @@ export function ManagerPinModal() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             onClick={closeModal}
             aria-hidden="true"
-            className="fixed inset-0 bg-slate-950/45 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/55 will-change-[opacity]"
           />
 
           <motion.div
@@ -105,7 +105,7 @@ export function ManagerPinModal() {
             role="dialog"
             aria-modal="true"
             aria-label="Shankar Mall Manager PIN Entry"
-            initial={{ opacity: 0, scale: 0.92, y: 16 }}
+            initial={{ opacity: 0, scale: 0.92, y: 14 }}
             animate={
               shakeCount > 0
                 ? {
@@ -116,9 +116,9 @@ export function ManagerPinModal() {
                   }
                 : { opacity: 1, scale: 1, y: 0, x: 0 }
             }
-            exit={{ opacity: 0, scale: 0.92, y: 16 }}
-            transition={{ duration: shakeCount > 0 ? 0.32 : 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-xs rounded-[30px] bg-slate-900/72 backdrop-blur-xl border border-white/30 ring-1 ring-inset ring-white/15 shadow-[0_24px_64px_rgba(15,23,42,0.5)] p-6 text-white will-change-transform"
+            exit={{ opacity: 0, scale: 0.92, y: 14 }}
+            transition={{ duration: shakeCount > 0 ? 0.32 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 w-full max-w-xs rounded-[30px] bg-slate-900/95 border border-white/25 ring-1 ring-inset ring-white/15 shadow-[0_24px_64px_rgba(15,23,42,0.55)] p-6 text-white will-change-transform transform-gpu"
           >
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2.5">

@@ -1,4 +1,8 @@
-import { VALID_SECTION_SLUGS, sanitizeDocumentId, sanitizeManagerPin } from './catalogSync';
+import {
+  normalizeSectionSlug,
+  sanitizeDocumentId,
+  sanitizeManagerPin,
+} from './catalogSync';
 import { LiveDeal, Product, SectionSlug } from './types';
 
 // Synchronized verbatim with firebase-blueprint.json LiveDeal & firestore.rules isValidLiveDeal
@@ -6,6 +10,7 @@ export const DEAL_LIMITS = {
   idMaxLength: 128,
   titleMaxLength: 140,
   badgeTextMaxLength: 40,
+  dealSizeMaxLength: 40,
   imageMaxLength: 280000,
   promoVideoUrlMaxLength: 600,
   linkedProductIdMaxLength: 128,
@@ -56,7 +61,12 @@ export function pad2(n: number): string {
 }
 
 export function computeDiscountPct(offerPrice: number, originalMrp: number): number {
-  if (!Number.isFinite(offerPrice) || !Number.isFinite(originalMrp) || originalMrp <= offerPrice || originalMrp <= 0) {
+  if (
+    !Number.isFinite(offerPrice) ||
+    !Number.isFinite(originalMrp) ||
+    originalMrp <= offerPrice ||
+    originalMrp <= 0
+  ) {
     return 0;
   }
   return Math.min(99, Math.max(0, Math.round(((originalMrp - offerPrice) / originalMrp) * 100)));
@@ -70,24 +80,20 @@ export function computeOriginalMrpFromDiscount(offerPrice: number, discountPct: 
 }
 
 export function defaultSectionFallbackImage(sectionSlug: SectionSlug): string {
-  switch (sectionSlug) {
-    case 'women-dress':
-      return '/src/assets/images/cat_womens_fashion_1795533368004.jpg';
-    case 'men-dress':
-      return '/src/assets/images/cat_mens_fashion_1795533367001.jpg';
-    case 'decorations-things':
-      return '/src/assets/images/cat_decorations_things_1795655841180.jpg';
-    case 'toys':
-      return '/src/assets/images/cat_toys_games_1795533367181.jpg';
-    case 'skin-care':
-      return '/src/assets/images/cat_personal_care_1795533367785.jpg';
-    case 'snacks-and-biscuits':
-      return '/src/assets/images/cat_snacks_biscuits_1795655841227.jpg';
-    case 'grains':
-      return '/src/assets/images/cat_staples_groceries_1795533366629.jpg';
-    case 'chocolate':
+  switch (normalizeSectionSlug(sectionSlug)) {
+    case 'womens-ethnic-sarees':
+      return 'https://plus.unsplash.com/premium_photo-1682092039530-584ae1d9da7f?auto=format&fit=crop&w=800&q=80';
+    case 'womens-western':
+      return 'https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=800&q=80';
+    case 'denim-trousers':
+      return 'https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=800&q=80';
+    case 'kids-fashion':
+      return 'https://images.unsplash.com/photo-1707373233231-6ad0db3ed54f?auto=format&fit=crop&w=800&q=80';
+    case 'festive-winter':
+      return 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80';
+    case 'mens-casual-formal':
     default:
-      return '/src/assets/images/cat_chocolate_1795655840303.jpg';
+      return 'https://images.unsplash.com/photo-1580657018950-c7f7d6a6d990?auto=format&fit=crop&w=800&q=80';
   }
 }
 
@@ -107,6 +113,7 @@ export function sanitizeLiveDealPayload(
   originalMrp: number;
   discountPct: number;
   linkedProductId: string;
+  dealSize: string;
   linkedSectionSlug: SectionSlug;
   badgeText: string;
   image: string;
@@ -117,9 +124,7 @@ export function sanitizeLiveDealPayload(
   managerPin: string;
 } {
   const id = sanitizeDocumentId(deal.id);
-  const linkedSectionSlug = VALID_SECTION_SLUGS.includes(deal.linkedSectionSlug)
-    ? deal.linkedSectionSlug
-    : 'chocolate';
+  const linkedSectionSlug = normalizeSectionSlug(deal.linkedSectionSlug);
   const offerPrice = Math.max(1, Math.min(1000000, Math.round(Number(deal.offerPrice) || 1)));
   const originalMrp = Math.max(
     offerPrice,
@@ -147,11 +152,12 @@ export function sanitizeLiveDealPayload(
 
   return {
     id,
-    title: clampStr(deal.title, 'Flash Deal Special', DEAL_LIMITS.titleMaxLength),
+    title: clampStr(deal.title, 'Flash Fashion Deal', DEAL_LIMITS.titleMaxLength),
     offerPrice,
     originalMrp,
     discountPct,
     linkedProductId: (deal.linkedProductId ?? '').trim().slice(0, DEAL_LIMITS.linkedProductIdMaxLength),
+    dealSize: (deal.dealSize ?? '').trim().slice(0, DEAL_LIMITS.dealSizeMaxLength),
     linkedSectionSlug,
     badgeText: clampStr(deal.badgeText, badgeFallback, DEAL_LIMITS.badgeTextMaxLength),
     image: safeImage,
@@ -168,6 +174,8 @@ export function dealToReservableProduct(deal: LiveDeal, allProducts: Product[]):
     ? allProducts.find((p) => p.id === deal.linkedProductId)
     : undefined;
 
+  const chosenSize = deal.dealSize?.trim() || linked?.variants?.[0] || 'Free Size';
+
   if (linked) {
     return {
       ...linked,
@@ -175,6 +183,15 @@ export function dealToReservableProduct(deal: LiveDeal, allProducts: Product[]):
       name: deal.title,
       price: deal.offerPrice,
       mrp: Math.max(deal.offerPrice, deal.originalMrp),
+      variants: [chosenSize],
+      sizes: [
+        {
+          size: chosenSize,
+          price: deal.offerPrice,
+          mrp: Math.max(deal.offerPrice, deal.originalMrp),
+          inStock: true,
+        },
+      ],
       image: deal.image || linked.image,
       inStock: true,
     };
@@ -185,16 +202,65 @@ export function dealToReservableProduct(deal: LiveDeal, allProducts: Product[]):
     slug: `deal-${deal.id}`,
     name: deal.title,
     brand: 'Shankar Mall Flash Deal',
-    sectionSlug: deal.linkedSectionSlug,
+    sectionSlug: normalizeSectionSlug(deal.linkedSectionSlug),
     price: deal.offerPrice,
     mrp: Math.max(deal.offerPrice, deal.originalMrp),
     unit: deal.badgeText || 'Flash Offer',
-    variants: ['Flash Deal Pack'],
+    variants: [chosenSize],
+    sizes: [
+      {
+        size: chosenSize,
+        price: deal.offerPrice,
+        mrp: Math.max(deal.offerPrice, deal.originalMrp),
+        inStock: true,
+      },
+    ],
     inStock: true,
     trending: true,
     image: deal.image || defaultSectionFallbackImage(deal.linkedSectionSlug),
     description: `${deal.title} — limited-time Click & Collect offer at Shankar Mall Dhanbad.`,
-    aisleLocation: 'Express Flash Counter',
+    aisleLocation: 'Express Fashion Counter',
     highlights: ['Limited-time flash offer', 'Pay at Express Counter'],
   };
 }
+
+export function resolveDealProductPath(deal: LiveDeal, allProducts: Product[]): string {
+  const linked = deal.linkedProductId
+    ? allProducts.find((p) => p.id === deal.linkedProductId)
+    : undefined;
+  if (linked) {
+    return `/product/${linked.slug}?deal=${encodeURIComponent(deal.id)}`;
+  }
+  return `/product/deal-${encodeURIComponent(deal.id)}`;
+}
+
+export function findProductByRouteSlug(
+  slug: string | undefined,
+  allProducts: Product[],
+  liveDeals: LiveDeal[],
+  nowMs = Date.now()
+): { product: Product | undefined; matchedDeal?: LiveDeal } {
+  if (!slug) return { product: undefined };
+
+  const direct = allProducts.find((p) => p.slug === slug);
+  if (direct) {
+    const matchedDeal = liveDeals.find(
+      (d) => d.linkedProductId === direct.id && isDealLive(d, nowMs)
+    );
+    return { product: direct, matchedDeal };
+  }
+
+  if (slug.startsWith('deal-')) {
+    const dealId = decodeURIComponent(slug.slice(5));
+    const dealMatch = liveDeals.find((d) => d.id === dealId && !d.deleted);
+    if (dealMatch) {
+      return {
+        product: dealToReservableProduct(dealMatch, allProducts),
+        matchedDeal: isDealLive(dealMatch, nowMs) ? dealMatch : undefined,
+      };
+    }
+  }
+
+  return { product: undefined };
+}
+

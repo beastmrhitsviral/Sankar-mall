@@ -40,15 +40,18 @@ export function MotionNavProvider({ children }: { children: React.ReactNode }) {
       if (interactive.hasAttribute('data-motion-tap')) return;
       if (typeof interactive.animate !== 'function') return;
 
+      const isLargeCard = interactive.offsetWidth > 180 && interactive.offsetHeight > 90;
+      const pressScale = isLargeCard ? 0.985 : 0.96;
+
       interactive.animate(
         [
-          { transform: 'scale(1)' },
-          { transform: 'scale(0.96)' },
-          { transform: 'scale(1)' },
+          { transform: 'translate3d(0, 0, 0) scale(1)' },
+          { transform: `translate3d(0, 0, 0) scale(${pressScale})` },
+          { transform: 'translate3d(0, 0, 0) scale(1)' },
         ],
         {
           duration: 145,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
         }
       );
     };

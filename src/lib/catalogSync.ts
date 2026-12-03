@@ -1,15 +1,34 @@
 import { DEFAULT_SITE_SETTINGS } from './bookingStore';
-import { Product, ProductOverride, SectionSlug, SiteSettings } from './types';
+import {
+  Product,
+  ProductOverride,
+  SectionSlug,
+  SiteSettings,
+  SizeOption,
+} from './types';
 
 export const VALID_SECTION_SLUGS: readonly SectionSlug[] = [
-  'chocolate',
-  'women-dress',
-  'men-dress',
-  'decorations-things',
-  'toys',
-  'skin-care',
-  'snacks-and-biscuits',
-  'grains',
+  'mens-casual-formal',
+  'womens-ethnic-sarees',
+  'womens-western',
+  'denim-trousers',
+  'kids-fashion',
+  'festive-winter',
+] as const;
+
+export const CLOTHING_SIZE_PRESETS = [
+  'XS',
+  'S',
+  'M',
+  'L',
+  'XL',
+  'XXL',
+  '28',
+  '30',
+  '32',
+  '34',
+  '36',
+  'Free Size',
 ] as const;
 
 // Volumetric limits synchronized verbatim with firebase-blueprint.json & firestore.rules
@@ -23,8 +42,13 @@ export const BLUEPRINT_LIMITS = {
   imageMaxLength: 250000,
   descriptionMaxLength: 600,
   aisleMaxLength: 120,
-  variantsMaxItems: 8,
+  variantsMaxItems: 12,
+  sizesMaxItems: 12,
   highlightsMaxItems: 8,
+  mallNameMaxLength: 80,
+  taglineMaxLength: 160,
+  storeFloorsMaxItems: 12,
+  floorLineMaxLength: 140,
   heroHeadlineMaxLength: 180,
   announcementMaxLength: 180,
   openingHoursMaxLength: 80,
@@ -62,6 +86,94 @@ export function countPendingChanges(pending: PendingPublishState): number {
   );
 }
 
+export function normalizeSectionSlug(slug: string | undefined): SectionSlug {
+  if (slug && VALID_SECTION_SLUGS.includes(slug as SectionSlug)) {
+    return slug as SectionSlug;
+  }
+  if (slug === 'women-dress') return 'womens-ethnic-sarees';
+  if (slug === 'men-dress') return 'mens-casual-formal';
+  return 'mens-casual-formal';
+}
+
+export function sanitizeSizesList(
+  sizes: SizeOption[] | undefined,
+  fallbackPrice: number,
+  fallbackMrp: number,
+  fallbackInStock: boolean,
+  fallbackLabel = 'Standard'
+): SizeOption[] {
+  const basePrice = Math.max(1, Math.min(1000000, Math.round(Number(fallbackPrice) || 999)));
+  const baseMrp = Math.max(basePrice, Math.min(1000000, Math.round(Number(fallbackMrp) || basePrice)));
+
+  if (!Array.isArray(sizes) || sizes.length === 0) {
+    return [
+      {
+        size: fallbackLabel.slice(0, 40) || 'Standard',
+        price: basePrice,
+        mrp: baseMrp,
+        inStock: Boolean(fallbackInStock),
+      },
+    ];
+  }
+
+  const seen = new Set<string>();
+  const cleaned: SizeOption[] = [];
+  for (const s of sizes) {
+    if (!s || typeof s.size !== 'string') continue;
+    const label = s.size.trim().slice(0, 40);
+    if (!label || seen.has(label.toLowerCase())) continue;
+    seen.add(label.toLowerCase());
+    const p = Math.max(1, Math.min(1000000, Math.round(Number(s.price) || basePrice)));
+    const m = Math.max(p, Math.min(1000000, Math.round(Number(s.mrp) || p)));
+    cleaned.push({
+      size: label,
+      price: p,
+      mrp: m,
+      inStock: typeof s.inStock === 'boolean' ? s.inStock : Boolean(fallbackInStock),
+    });
+    if (cleaned.length >= BLUEPRINT_LIMITS.sizesMaxItems) break;
+  }
+
+  if (cleaned.length === 0) {
+    return [
+      {
+        size: fallbackLabel.slice(0, 40) || 'Standard',
+        price: basePrice,
+        mrp: baseMrp,
+        inStock: Boolean(fallbackInStock),
+      },
+    ];
+  }
+  return cleaned;
+}
+
+export function getProductSizes(product: Product): SizeOption[] {
+  if (Array.isArray(product.sizes) && product.sizes.length > 0) {
+    return sanitizeSizesList(
+      product.sizes,
+      product.price,
+      product.mrp,
+      product.inStock,
+      product.variants[0] || product.unit
+    );
+  }
+  const labels =
+    Array.isArray(product.variants) && product.variants.length > 0
+      ? product.variants
+      : [product.unit || 'Standard'];
+  return labels.slice(0, BLUEPRINT_LIMITS.sizesMaxItems).map((label) => ({
+    size: String(label).slice(0, 40),
+    price: product.price,
+    mrp: Math.max(product.price, product.mrp),
+    inStock: product.inStock,
+  }));
+}
+
+export function getDefaultSizeOption(product: Product): SizeOption {
+  const sizes = getProductSizes(product);
+  return sizes.find((s) => s.inStock) || sizes[0];
+}
+
 export function mergeCatalogProducts(
   seeded: Product[],
   customProducts: Product[],
@@ -81,24 +193,64 @@ export function mergeCatalogProducts(
     combined.push(p);
   }
 
-  return combined.map((p) => {
+  const result: Product[] = [];
+  for (const p of combined) {
     const ov = overrides[p.id];
-    if (!ov) return p;
+    if (ov?.deleted) continue;
+
+    const nextSection = ov?.sectionSlug
+      ? normalizeSectionSlug(ov.sectionSlug)
+      : normalizeSectionSlug(p.sectionSlug);
+    const nextInStock = typeof ov?.inStock === 'boolean' ? ov.inStock : p.inStock;
     const nextPrice =
-      typeof ov.price === 'number' && Number.isFinite(ov.price) && ov.price > 0
+      typeof ov?.price === 'number' && Number.isFinite(ov.price) && ov.price > 0
         ? Math.round(ov.price)
         : p.price;
     const rawMrp =
-      typeof ov.mrp === 'number' && Number.isFinite(ov.mrp) && ov.mrp > 0
+      typeof ov?.mrp === 'number' && Number.isFinite(ov.mrp) && ov.mrp > 0
         ? Math.round(ov.mrp)
         : p.mrp;
-    return {
+    const nextMrp = Math.max(nextPrice, rawMrp);
+
+    const nextSizes =
+      Array.isArray(ov?.sizes) && ov.sizes.length > 0
+        ? sanitizeSizesList(ov.sizes, nextPrice, nextMrp, nextInStock)
+        : Array.isArray(p.sizes) && p.sizes.length > 0
+        ? sanitizeSizesList(p.sizes, nextPrice, nextMrp, nextInStock)
+        : getProductSizes({ ...p, price: nextPrice, mrp: nextMrp, inStock: nextInStock });
+
+    // Keep primary price/mrp aligned with first active size if sizes override is present
+    const displaySize = nextSizes.find((s) => s.inStock) || nextSizes[0];
+    const effectivePrice =
+      Array.isArray(ov?.sizes) && ov.sizes.length > 0 && displaySize
+        ? displaySize.price
+        : nextPrice;
+    const effectiveMrp =
+      Array.isArray(ov?.sizes) && ov.sizes.length > 0 && displaySize
+        ? Math.max(displaySize.price, displaySize.mrp)
+        : nextMrp;
+    const effectiveInStock =
+      typeof ov?.inStock === 'boolean'
+        ? ov.inStock
+        : Array.isArray(ov?.sizes) && ov.sizes.length > 0
+        ? nextSizes.some((s) => s.inStock)
+        : nextInStock;
+
+    result.push({
       ...p,
-      inStock: typeof ov.inStock === 'boolean' ? ov.inStock : p.inStock,
-      price: nextPrice,
-      mrp: Math.max(nextPrice, rawMrp),
-    };
-  });
+      name: ov?.name && ov.name.trim() ? ov.name.trim() : p.name,
+      brand: ov?.brand && ov.brand.trim() ? ov.brand.trim() : p.brand,
+      sectionSlug: nextSection,
+      image: ov?.image && ov.image.trim() ? ov.image.trim() : p.image,
+      inStock: effectiveInStock,
+      price: effectivePrice,
+      mrp: effectiveMrp,
+      sizes: nextSizes,
+      variants: nextSizes.map((s) => s.size),
+    });
+  }
+
+  return result;
 }
 
 function clampString(val: string | undefined, fallback: string, maxLen: number): string {
@@ -117,6 +269,24 @@ export function sanitizeDocumentId(rawId: string): string {
   return cleaned || `item-${Date.now()}`;
 }
 
+function defaultImageForSection(sectionSlug: SectionSlug): string {
+  switch (sectionSlug) {
+    case 'womens-ethnic-sarees':
+      return 'https://plus.unsplash.com/premium_photo-1682092039530-584ae1d9da7f?auto=format&fit=crop&w=800&q=80';
+    case 'womens-western':
+      return 'https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=800&q=80';
+    case 'denim-trousers':
+      return 'https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=800&q=80';
+    case 'kids-fashion':
+      return 'https://images.unsplash.com/photo-1707373233231-6ad0db3ed54f?auto=format&fit=crop&w=800&q=80';
+    case 'festive-winter':
+      return 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80';
+    case 'mens-casual-formal':
+    default:
+      return 'https://images.unsplash.com/photo-1580657018950-c7f7d6a6d990?auto=format&fit=crop&w=800&q=80';
+  }
+}
+
 export function sanitizeCustomProductPayload(
   product: Product,
   managerPin: string
@@ -130,6 +300,7 @@ export function sanitizeCustomProductPayload(
   mrp: number;
   unit: string;
   variants: string[];
+  sizes: SizeOption[];
   inStock: boolean;
   trending: boolean;
   deleted: boolean;
@@ -140,54 +311,66 @@ export function sanitizeCustomProductPayload(
   managerPin: string;
 } {
   const id = sanitizeDocumentId(product.id);
-  const sectionSlug = VALID_SECTION_SLUGS.includes(product.sectionSlug)
-    ? product.sectionSlug
-    : 'chocolate';
-  const price = Math.max(1, Math.min(1000000, Math.round(Number(product.price) || 1)));
-  const mrp = Math.max(price, Math.min(1000000, Math.round(Number(product.mrp) || price)));
-  const unit = clampString(product.unit, '1 Unit', BLUEPRINT_LIMITS.unitMaxLength);
+  const sectionSlug = normalizeSectionSlug(product.sectionSlug);
+  const rawPrice = Math.max(1, Math.min(1000000, Math.round(Number(product.price) || 1)));
+  const rawMrp = Math.max(rawPrice, Math.min(1000000, Math.round(Number(product.mrp) || rawPrice)));
+  const unit = clampString(product.unit, '100% Cotton', BLUEPRINT_LIMITS.unitMaxLength);
 
-  const rawVariants = Array.isArray(product.variants) ? product.variants : [];
+  const sizes = sanitizeSizesList(
+    product.sizes,
+    rawPrice,
+    rawMrp,
+    Boolean(product.inStock),
+    product.variants?.[0] || unit
+  );
+  const firstActive = sizes.find((s) => s.inStock) || sizes[0];
+  const price = firstActive ? firstActive.price : rawPrice;
+  const mrp = firstActive ? Math.max(firstActive.price, firstActive.mrp) : rawMrp;
+
+  const rawVariants = Array.isArray(product.variants) && product.variants.length > 0
+    ? product.variants
+    : sizes.map((s) => s.size);
   const variants = rawVariants
     .map((v) => clampString(String(v), '', BLUEPRINT_LIMITS.unitMaxLength))
     .filter(Boolean)
     .slice(0, BLUEPRINT_LIMITS.variantsMaxItems);
-  if (variants.length === 0) variants.push(unit);
+  if (variants.length === 0) variants.push(sizes[0].size);
 
   const rawHighlights = Array.isArray(product.highlights) ? product.highlights : [];
   const highlights = rawHighlights
     .map((h) => clampString(String(h), '', BLUEPRINT_LIMITS.aisleMaxLength))
     .filter(Boolean)
     .slice(0, BLUEPRINT_LIMITS.highlightsMaxItems);
-  if (highlights.length === 0) highlights.push('Ready for 2-hour pickup');
+  if (highlights.length === 0) highlights.push('Ready for 2-hour Express Counter pickup');
 
   const safeImage =
     product.image && product.image.length <= BLUEPRINT_LIMITS.imageMaxLength
       ? product.image
-      : `/src/assets/images/cat_${sectionSlug === 'women-dress' ? 'womens_fashion_1795533368004' : sectionSlug === 'men-dress' ? 'mens_fashion_1795533367001' : sectionSlug === 'skin-care' ? 'personal_care_1795533367785' : sectionSlug === 'grains' ? 'staples_groceries_1795533366629' : 'chocolate_1795655840303'}.jpg`;
+      : defaultImageForSection(sectionSlug);
 
   return {
     id,
     slug: clampString(product.slug, id, BLUEPRINT_LIMITS.slugMaxLength),
-    name: clampString(product.name, 'Store Item', BLUEPRINT_LIMITS.nameMaxLength),
+    name: clampString(product.name, 'Clothing Item', BLUEPRINT_LIMITS.nameMaxLength),
     brand: clampString(product.brand, 'Shankar Mall', BLUEPRINT_LIMITS.brandMaxLength),
     sectionSlug,
     price,
     mrp,
     unit,
     variants,
+    sizes,
     inStock: Boolean(product.inStock),
     trending: Boolean(product.trending ?? true),
     deleted: false,
     image: safeImage,
     description: clampString(
       product.description,
-      'Available for Click & Collect at Shankar Mall Dhanbad.',
+      'Available for Click & Collect fashion pickup at Shankar Mall Dhanbad.',
       BLUEPRINT_LIMITS.descriptionMaxLength
     ),
     aisleLocation: clampString(
       product.aisleLocation,
-      'Express Shelf',
+      'Fashion Wing · Express Shelf',
       BLUEPRINT_LIMITS.aisleMaxLength
     ),
     highlights,
@@ -205,6 +388,12 @@ export function sanitizeProductOverridePayload(
   inStock: boolean;
   price?: number;
   mrp?: number;
+  name?: string;
+  brand?: string;
+  sectionSlug?: SectionSlug;
+  image?: string;
+  sizes?: SizeOption[];
+  deleted?: boolean;
   managerPin: string;
 } {
   const cleanId = sanitizeDocumentId(productId);
@@ -214,6 +403,12 @@ export function sanitizeProductOverridePayload(
     inStock: boolean;
     price?: number;
     mrp?: number;
+    name?: string;
+    brand?: string;
+    sectionSlug?: SectionSlug;
+    image?: string;
+    sizes?: SizeOption[];
+    deleted?: boolean;
     managerPin: string;
   } = {
     productId: cleanId,
@@ -228,6 +423,33 @@ export function sanitizeProductOverridePayload(
     const minMrp = payload.price ?? 1;
     payload.mrp = Math.max(minMrp, Math.min(1000000, Math.round(override.mrp)));
   }
+  if (typeof override.name === 'string' && override.name.trim()) {
+    payload.name = clampString(override.name, 'Clothing Item', BLUEPRINT_LIMITS.nameMaxLength);
+  }
+  if (typeof override.brand === 'string' && override.brand.trim()) {
+    payload.brand = clampString(override.brand, 'Shankar Mall', BLUEPRINT_LIMITS.brandMaxLength);
+  }
+  if (override.sectionSlug && VALID_SECTION_SLUGS.includes(override.sectionSlug)) {
+    payload.sectionSlug = override.sectionSlug;
+  }
+  if (
+    typeof override.image === 'string' &&
+    override.image.trim() &&
+    override.image.trim().length <= BLUEPRINT_LIMITS.imageMaxLength
+  ) {
+    payload.image = override.image.trim();
+  }
+  if (Array.isArray(override.sizes) && override.sizes.length > 0) {
+    payload.sizes = sanitizeSizesList(
+      override.sizes,
+      payload.price ?? override.sizes[0].price,
+      payload.mrp ?? override.sizes[0].mrp,
+      inStock
+    );
+  }
+  if (typeof override.deleted === 'boolean') {
+    payload.deleted = override.deleted;
+  }
   return payload;
 }
 
@@ -235,7 +457,26 @@ export function sanitizeSiteSettingsPayload(
   settings: SiteSettings,
   managerPin: string
 ): SiteSettings & { managerPin: string } {
+  const rawFloors = Array.isArray(settings.storeFloors)
+    ? settings.storeFloors
+        .map((f) => clampString(String(f), '', BLUEPRINT_LIMITS.floorLineMaxLength))
+        .filter(Boolean)
+        .slice(0, BLUEPRINT_LIMITS.storeFloorsMaxItems)
+    : [];
+
   return {
+    mallName: clampString(
+      settings.mallName,
+      DEFAULT_SITE_SETTINGS.mallName,
+      BLUEPRINT_LIMITS.mallNameMaxLength
+    ),
+    tagline: clampString(
+      settings.tagline,
+      DEFAULT_SITE_SETTINGS.tagline,
+      BLUEPRINT_LIMITS.taglineMaxLength
+    ),
+    storeFloors:
+      rawFloors.length > 0 ? rawFloors : [...DEFAULT_SITE_SETTINGS.storeFloors],
     heroHeadline: clampString(
       settings.heroHeadline,
       DEFAULT_SITE_SETTINGS.heroHeadline,

@@ -11,9 +11,9 @@ import {
   ADMIN_PIN,
   DEFAULT_SITE_SETTINGS,
   MANAGER_PIN,
+  addBagItem,
   addCustomProduct as storeAddCustomProduct,
   calculateBagSummary,
-  createPhotoListRequest as storeCreatePhotoListRequest,
   createStandardBooking as storeCreateStandardBooking,
   deleteCustomProduct as storeDeleteCustomProduct,
   loadBag,
@@ -22,12 +22,18 @@ import {
   loadLiveDeals,
   loadProductOverrides,
   loadSiteSettings,
+  removeBagItem,
   resetSiteSettings as storeResetSiteSettings,
   saveBag,
+  saveBookings,
+  saveCustomProducts,
   saveLiveDeals,
+  saveProductOverrides,
   saveSiteSettings as storeSaveSiteSettings,
   toggleProductStock as storeToggleProductStock,
+  updateBagItemQuantity,
   updateBookingStatus as storeUpdateBookingStatus,
+  updateProductDetails as storeUpdateProductDetails,
   updateProductPrice as storeUpdateProductPrice,
 } from '../lib/bookingStore';
 import { SEEDED_PRODUCTS } from '../lib/catalog';
@@ -35,11 +41,13 @@ import {
   EMPTY_PENDING_PUBLISH,
   PendingPublishState,
   countPendingChanges,
+  getProductSizes,
   mergeCatalogProducts,
 } from '../lib/catalogSync';
 import { sanitizeLiveDealPayload } from '../lib/dealsSync';
 import { testConnection } from '../lib/firebase';
 import {
+  createBookingInFirestore,
   deleteCustomProductFromFirestore,
   deleteLiveDealFromFirestore,
   publishAllPendingToFirestore,
@@ -47,8 +55,11 @@ import {
   publishLiveDealToFirestore,
   publishProductOverrideToFirestore,
   publishSiteSettingsToFirestore,
+  resetAndLoadClothingDemoCatalogInFirestore,
+  subscribeBookings,
   subscribeLiveDeals,
   subscribePublicCatalog,
+  updateBookingStatusInFirestore,
 } from '../lib/firestoreCatalog';
 import {
   BagItem,
@@ -56,7 +67,6 @@ import {
   BranchName,
   LiveDeal,
   OrderStatus,
-  PhotoListRequest,
   PickupSlot,
   Product,
   ProductOverride,
@@ -137,30 +147,30 @@ interface StoreContextValue {
   lockStaff: () => void;
   lastCreatedPass: StandardBooking | null;
   setLastCreatedPass: (pass: StandardBooking | null) => void;
-  addToBag: (product: Product, variant?: string, quantity?: number) => void;
+  addToBag: (
+    product: Product,
+    variant?: string,
+    quantity?: number,
+    unitPrice?: number,
+    unitMrp?: number
+  ) => void;
   updateBagQuantity: (productId: string, variant: string, delta: number) => void;
   removeFromBag: (productId: string, variant: string) => void;
   clearBag: () => void;
   submitStandardBooking: (params: {
     customerName: string;
-    phone: string;
+    phone?: string;
     branch: BranchName;
     pickupSlot: PickupSlot;
   }) => StandardBooking;
-  submitPhotoList: (params: {
-    customerName: string;
-    phone: string;
-    branch: BranchName;
-    pickupSlot: PickupSlot;
-    listText: string;
-    photoDataUrl?: string;
-    photoFileName?: string;
-  }) => PhotoListRequest;
   updateStatus: (bookingId: string, status: OrderStatus) => void;
   addProduct: (input: Omit<Product, 'id' | 'slug'>) => Product;
   deleteProduct: (productId: string) => void;
   toggleStock: (productId: string, inStock: boolean) => void;
+  bulkToggleStock: (productIds: string[], inStock: boolean) => void;
   editProductPrice: (productId: string, price: number, mrp?: number) => void;
+  editClothingProduct: (productId: string, patch: ProductOverride) => void;
+  resetClothingDemoCatalog: () => Promise<{ softDeletedCount: number; loadedCount: number }>;
   updateSiteSettings: (settings: SiteSettings) => SiteSettings;
   resetSiteDefaults: () => SiteSettings;
   liveDeals: LiveDeal[];
@@ -213,7 +223,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [inFlightDeletedDealIds, setInFlightDeletedDealIds] = useState<string[]>([]);
 
   const [bag, setBag] = useState<BagItem[]>(() => loadBag());
+  const isInitialBagMount = useRef(true);
   const [localBookings, setLocalBookings] = useState<BookingRecord[]>(() => loadBookings());
+  const [cloudBookings, setCloudBookings] = useState<BookingRecord[] | null>(null);
+
+  useEffect(() => {
+    if (isInitialBagMount.current) {
+      isInitialBagMount.current = false;
+      return;
+    }
+    saveBag(bag);
+  }, [bag]);
 
   const [isSectionsDrawerOpen, setSectionsDrawerOpen] = useState(false);
   const [isBagDrawerOpen, setBagDrawerOpen] = useState(false);
@@ -346,7 +366,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     pendingPublish.liveDealIds,
   ]);
 
-  const bookings = localBookings;
+  // Merge cloud bookings with local bookings so real-time reservations sync across devices
+  const bookings = useMemo(() => {
+    if (!cloudBookings || cloudBookings.length === 0) return localBookings;
+    const map = new Map<string, BookingRecord>();
+    for (const b of localBookings) {
+      map.set(b.id, b);
+    }
+    for (const cb of cloudBookings) {
+      const localMatch = map.get(cb.id);
+      map.set(cb.id, localMatch?.phone ? { ...cb, phone: localMatch.phone } : cb);
+    }
+    return Array.from(map.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [cloudBookings, localBookings]);
 
   const latestRef = useRef({
     pendingPublish,
@@ -356,6 +388,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localSiteSettings,
     localLiveDeals,
     isPortalAuthorized,
+    bookings,
   });
   latestRef.current = {
     pendingPublish,
@@ -365,6 +398,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localSiteSettings,
     localLiveDeals,
     isPortalAuthorized,
+    bookings,
   };
 
   const publishPendingNow = useCallback(async () => {
@@ -395,7 +429,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [updatePending]);
 
-  // 1. Validate Firestore connectivity & subscribe to real-time public storefront catalog & live deals
+  // 1. Validate Firestore connectivity & subscribe to real-time catalog, deals, and Express Counter bookings
   useEffect(() => {
     void testConnection().then((ok) => {
       if (ok) {
@@ -414,9 +448,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       onConnected: () => setCloudSyncStatus('live'),
       onError: () => setCloudSyncStatus('error'),
     });
+    const unsubscribeBookings = subscribeBookings({
+      onBookings: (remote) => setCloudBookings(remote),
+      onConnected: () => setCloudSyncStatus('live'),
+      onError: () => setCloudSyncStatus('error'),
+    });
     return () => {
       unsubscribeCatalog();
       unsubscribeDeals();
+      unsubscribeBookings();
     };
   }, []);
 
@@ -509,64 +549,61 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToBag = useCallback(
-    (product: Product, variant?: string, quantity = 1) => {
+    (
+      product: Product,
+      variant?: string,
+      quantity = 1,
+      unitPrice?: number,
+      unitMrp?: number
+    ) => {
       if (!product.inStock) return;
-      const chosenVariant = variant || product.variants[0] || product.unit;
+      const productSizes = getProductSizes(product);
+      const matchedSize = variant
+        ? productSizes.find((s) => s.size === variant)
+        : productSizes.find((s) => s.inStock) || productSizes[0];
+      if (matchedSize && !matchedSize.inStock) return;
+
+      const chosenVariant =
+        (variant || matchedSize?.size || product.variants?.[0] || product.unit || 'Standard').trim() ||
+        'Standard';
+      const resolvedPrice = Math.max(
+        1,
+        typeof unitPrice === 'number' && Number.isFinite(unitPrice) && unitPrice > 0
+          ? Math.round(unitPrice)
+          : Math.round(matchedSize?.price ?? product.price) || 1
+      );
+      const resolvedMrp = Math.max(
+        resolvedPrice,
+        typeof unitMrp === 'number' && Number.isFinite(unitMrp) && unitMrp > 0
+          ? Math.round(unitMrp)
+          : Math.round(matchedSize?.mrp ?? product.mrp) || resolvedPrice
+      );
+      const safeQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
+
       setLastCreatedPass(null);
-      setBag((prev) => {
-        const idx = prev.findIndex(
-          (i) => i.productId === product.id && i.variant === chosenVariant
-        );
-        let next: BagItem[];
-        if (idx >= 0) {
-          next = prev.map((item, i) =>
-            i === idx ? { ...item, quantity: item.quantity + quantity } : item
-          );
-        } else {
-          next = [
-            ...prev,
-            {
-              productId: product.id,
-              slug: product.slug,
-              name: product.name,
-              brand: product.brand,
-              variant: chosenVariant,
-              price: product.price,
-              mrp: product.mrp,
-              image: product.image,
-              quantity,
-            },
-          ];
-        }
-        saveBag(next);
-        return next;
-      });
+      setBag((prev) =>
+        addBagItem(prev, {
+          productId: product.id,
+          slug: product.slug,
+          name: product.name,
+          brand: product.brand,
+          variant: chosenVariant,
+          price: resolvedPrice,
+          mrp: resolvedMrp,
+          image: product.image,
+          quantity: safeQuantity,
+        })
+      );
     },
     []
   );
 
   const updateBagQuantity = useCallback((productId: string, variant: string, delta: number) => {
-    setBag((prev) => {
-      const next = prev
-        .map((item) =>
-          item.productId === productId && item.variant === variant
-            ? { ...item, quantity: item.quantity + delta }
-            : item
-        )
-        .filter((item) => item.quantity > 0);
-      saveBag(next);
-      return next;
-    });
+    setBag((prev) => updateBagItemQuantity(prev, productId, variant, delta));
   }, []);
 
   const removeFromBag = useCallback((productId: string, variant: string) => {
-    setBag((prev) => {
-      const next = prev.filter(
-        (item) => !(item.productId === productId && item.variant === variant)
-      );
-      saveBag(next);
-      return next;
-    });
+    setBag((prev) => removeBagItem(prev, productId, variant));
   }, []);
 
   const clearBag = useCallback(() => {
@@ -577,43 +614,46 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const submitStandardBooking = useCallback(
     (params: {
       customerName: string;
-      phone: string;
+      phone?: string;
       branch: BranchName;
       pickupSlot: PickupSlot;
     }) => {
-      const record = storeCreateStandardBooking({
-        ...params,
-        items: bag,
-      });
+      const existingCodes = [
+        ...(cloudBookings ?? []).map((b) => b.pickupCode || b.id),
+        ...localBookings.map((b) => b.pickupCode || b.id),
+      ];
+      const record = storeCreateStandardBooking(
+        {
+          ...params,
+          items: bag,
+        },
+        undefined,
+        existingCodes
+      );
       setLocalBookings(loadBookings());
       clearBag();
       setLastCreatedPass(record);
+      void createBookingInFirestore(record).catch(() => {
+        // Already persisted locally in localStorage as fallback
+      });
       return record;
     },
-    [bag, clearBag]
-  );
-
-  const submitPhotoList = useCallback(
-    (params: {
-      customerName: string;
-      phone: string;
-      branch: BranchName;
-      pickupSlot: PickupSlot;
-      listText: string;
-      photoDataUrl?: string;
-      photoFileName?: string;
-    }) => {
-      const record = storeCreatePhotoListRequest(params);
-      setLocalBookings(loadBookings());
-      return record;
-    },
-    []
+    [bag, clearBag, cloudBookings, localBookings]
   );
 
   const updateStatus = useCallback((bookingId: string, status: OrderStatus) => {
     const updated = storeUpdateBookingStatus(bookingId, status);
     setLocalBookings(updated);
-  }, []);
+    const target =
+      latestRef.current.bookings.find((b) => b.id === bookingId) ||
+      updated.find((b) => b.id === bookingId);
+    if (target) {
+      const pinToUse = isManagerUnlocked ? MANAGER_PIN : ADMIN_PIN;
+      void updateBookingStatusInFirestore(target, status, pinToUse).catch(() => {
+        // Optimistic update stays visible locally
+      });
+    }
+  }, [isManagerUnlocked]);
 
   const addProduct = useCallback(
     (input: Omit<Product, 'id' | 'slug'>) => {
@@ -685,7 +725,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const nextOverrides = loadProductOverrides();
       setLocalOverrides(nextOverrides);
       const currentProduct = products.find((p) => p.id === productId);
-      const override = nextOverrides[productId] || { inStock };
+      const updatedSizes = currentProduct?.sizes?.map((s) => ({ ...s, inStock }));
+      const override: ProductOverride = {
+        ...(nextOverrides[productId] || {}),
+        inStock,
+        ...(updatedSizes ? { sizes: updatedSizes } : {}),
+      };
+      nextOverrides[productId] = override;
+      saveProductOverrides(nextOverrides);
+      setLocalOverrides(nextOverrides);
 
       setInFlightOverrideIds((prev) => Array.from(new Set([...prev, productId])));
       setPublishStatus('publishing');
@@ -711,6 +759,55 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         })
         .finally(() => {
           setInFlightOverrideIds((prev) => prev.filter((id) => id !== productId));
+        });
+    },
+    [products, updatePending]
+  );
+
+  const bulkToggleStock = useCallback(
+    (productIds: string[], inStock: boolean) => {
+      if (productIds.length === 0) return;
+      const nextOverrides = { ...loadProductOverrides() };
+      const targetUpdates: Array<{ id: string; override: ProductOverride }> = [];
+
+      for (const id of productIds) {
+        const currentProduct = products.find((p) => p.id === id);
+        const updatedSizes = currentProduct?.sizes?.map((s) => ({ ...s, inStock }));
+        const override: ProductOverride = {
+          ...(nextOverrides[id] || {}),
+          inStock,
+          ...(updatedSizes ? { sizes: updatedSizes } : {}),
+        };
+        nextOverrides[id] = override;
+        targetUpdates.push({ id, override });
+      }
+      saveProductOverrides(nextOverrides);
+      setLocalOverrides(nextOverrides);
+
+      setInFlightOverrideIds((prev) => Array.from(new Set([...prev, ...productIds])));
+      setPublishStatus('publishing');
+      setPublishError(null);
+
+      void Promise.all(
+        targetUpdates.map(({ id, override }) =>
+          publishProductOverrideToFirestore(id, override, inStock, MANAGER_PIN)
+        )
+      )
+        .then(() => {
+          setCloudSyncStatus('live');
+          setPublishStatus('published');
+          setLastPublishedAt(Date.now());
+        })
+        .catch((err) => {
+          updatePending((prev) => ({
+            ...prev,
+            overrideProductIds: Array.from(new Set([...prev.overrideProductIds, ...productIds])),
+          }));
+          setPublishStatus('error');
+          setPublishError(parseReadableError(err, 'Could not publish bulk stock status.'));
+        })
+        .finally(() => {
+          setInFlightOverrideIds((prev) => prev.filter((id) => !productIds.includes(id)));
         });
     },
     [products, updatePending]
@@ -756,6 +853,90 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     [products, updatePending]
   );
+
+  const editClothingProduct = useCallback(
+    (productId: string, patch: ProductOverride) => {
+      storeUpdateProductDetails(productId, patch);
+      const nextOverrides = loadProductOverrides();
+      const nextCustom = loadCustomProducts();
+      setLocalOverrides(nextOverrides);
+      setLocalCustomProducts(nextCustom);
+
+      const customProduct = nextCustom.find((p) => p.id === productId);
+      const currentProduct = products.find((p) => p.id === productId);
+      const override = nextOverrides[productId] || patch;
+
+      setInFlightOverrideIds((prev) => Array.from(new Set([...prev, productId])));
+      setPublishStatus('publishing');
+      setPublishError(null);
+
+      const cloudPromise = customProduct
+        ? publishCustomProductToFirestore(customProduct, MANAGER_PIN)
+        : publishProductOverrideToFirestore(
+            productId,
+            override,
+            currentProduct?.inStock ?? true,
+            MANAGER_PIN
+          );
+
+      void cloudPromise
+        .then(() => {
+          setCloudSyncStatus('live');
+          setPublishStatus('published');
+          setLastPublishedAt(Date.now());
+        })
+        .catch((err) => {
+          updatePending((prev) => ({
+            ...prev,
+            ...(customProduct
+              ? { customProductIds: Array.from(new Set([...prev.customProductIds, productId])) }
+              : {
+                  overrideProductIds: Array.from(
+                    new Set([...prev.overrideProductIds, productId])
+                  ),
+                }),
+          }));
+          setPublishStatus('error');
+          setPublishError(parseReadableError(err, 'Could not publish clothing updates.'));
+        })
+        .finally(() => {
+          setInFlightOverrideIds((prev) => prev.filter((id) => id !== productId));
+        });
+    },
+    [products, updatePending]
+  );
+
+  const resetClothingDemoCatalog = useCallback(async () => {
+    setPublishStatus('publishing');
+    setPublishError(null);
+    try {
+      const result = await resetAndLoadClothingDemoCatalogInFirestore({
+        seededProducts: SEEDED_PRODUCTS,
+        defaultSettings: DEFAULT_SITE_SETTINGS,
+        managerPin: MANAGER_PIN,
+      });
+      saveCustomProducts([]);
+      saveProductOverrides({});
+      saveLiveDeals([]);
+      const cleanSettings = storeSaveSiteSettings(DEFAULT_SITE_SETTINGS);
+      setLocalCustomProducts([]);
+      setLocalOverrides({});
+      setLocalLiveDeals([]);
+      setLocalSiteSettings(cleanSettings);
+      saveBookings([]);
+      setLocalBookings(loadBookings());
+      updatePending(() => EMPTY_PENDING_PUBLISH);
+      setCloudSyncStatus('live');
+      setPublishStatus('published');
+      setLastPublishedAt(Date.now());
+      return result;
+    } catch (err) {
+      setPublishStatus('error');
+      const msg = parseReadableError(err, 'Could not reset clothing catalog in Firestore.');
+      setPublishError(msg);
+      throw new Error(msg);
+    }
+  }, [updatePending]);
 
   const updateSiteSettings = useCallback(
     (settings: SiteSettings) => {
@@ -821,6 +1002,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         originalMrp: sanitized.originalMrp,
         discountPct: sanitized.discountPct,
         linkedProductId: sanitized.linkedProductId,
+        ...(sanitized.dealSize ? { dealSize: sanitized.dealSize } : {}),
         linkedSectionSlug: sanitized.linkedSectionSlug,
         badgeText: sanitized.badgeText,
         image: sanitized.image,
@@ -966,12 +1148,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       removeFromBag,
       clearBag,
       submitStandardBooking,
-      submitPhotoList,
       updateStatus,
       addProduct,
       deleteProduct,
       toggleStock,
+      bulkToggleStock,
       editProductPrice,
+      editClothingProduct,
+      resetClothingDemoCatalog,
       updateSiteSettings,
       resetSiteDefaults,
       liveDeals,
@@ -1007,12 +1191,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       removeFromBag,
       clearBag,
       submitStandardBooking,
-      submitPhotoList,
       updateStatus,
       addProduct,
       deleteProduct,
       toggleStock,
+      bulkToggleStock,
       editProductPrice,
+      editClothingProduct,
+      resetClothingDemoCatalog,
       updateSiteSettings,
       resetSiteDefaults,
       liveDeals,

@@ -3,21 +3,38 @@ import { MapPin, Phone } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { AnimatedLink } from './AnimatedLink';
 
+function renderBrandName(mallName: string) {
+  const parts = mallName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return <span className="text-[#1E3A8A]">{parts[0] || 'Shankar'}</span>;
+  }
+  const [first, ...rest] = parts;
+  return (
+    <>
+      <span className="text-[#1E3A8A]">{first}</span> {rest.join(' ')}
+    </>
+  );
+}
+
 export function Footer() {
   const { pathname } = useLocation();
   const { siteSettings, setPinModalOpen } = useStore();
   const isHome = pathname === '/';
 
+  if (!isHome) {
+    return null;
+  }
+
   return (
-    <footer className={`border-t border-slate-200 bg-slate-50/70 ${isHome ? 'pb-24 md:pb-0' : 'pb-2'}`}>
+    <footer className="border-t border-slate-200 bg-slate-50/70 pb-24 md:pb-0">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-200">
           <div>
             <p className="font-display text-lg font-bold text-slate-900">
-              <span className="text-[#1E3A8A]">Shankar</span> Mall
+              {renderBrandName(siteSettings.mallName)}
             </p>
             <p className="text-sm text-slate-600 mt-2 max-w-xs leading-relaxed">
-              Dhanbad&apos;s trusted departmental store &amp; supermarket. Reserve online, skip queues, and pay at the Express Counter.
+              {siteSettings.tagline}. Reserve exact clothing sizes online, get your 4-digit Pickup Code, and pay at the Express Counter.
             </p>
           </div>
 
@@ -38,13 +55,16 @@ export function Footer() {
           </div>
 
           <div className="space-y-2 text-sm">
-            <p className="font-semibold text-slate-900">Click &amp; Collect</p>
+            <p className="font-semibold text-slate-900">Fashion Express Pickup</p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-slate-600">
-              <AnimatedLink to="/quick-list" className="hover:text-[#1E3A8A]">
-                Snap &amp; Send List
+              <AnimatedLink to="/live-deals" className="hover:text-[#1E3A8A] font-medium text-amber-700">
+                Live Flash Deals
+              </AnimatedLink>
+              <AnimatedLink to="/category/all" className="hover:text-[#1E3A8A]">
+                All Clothing
               </AnimatedLink>
               <AnimatedLink to="/track-order" className="hover:text-[#1E3A8A]">
-                Track Booking
+                Track Pickup Code
               </AnimatedLink>
               <AnimatedLink to="/about" className="hover:text-[#1E3A8A]">
                 About Store
@@ -70,7 +90,7 @@ export function Footer() {
               onClick={() => setPinModalOpen(true)}
               className="hover:text-slate-800 transition-colors cursor-pointer"
             >
-              @Shankar Mall
+              @{siteSettings.mallName}
             </button>
           </p>
           <div className="flex items-center gap-4">

@@ -1,57 +1,101 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { ArrowLeft, Check, MapPin, Minus, Plus, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Check, MapPin, Minus, Plus, ShieldCheck, ShoppingBag, Zap } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatINR } from '../lib/bookingStore';
 import { getSectionBySlug } from '../lib/catalog';
+import { getProductSizes } from '../lib/catalogSync';
+import { dealToReservableProduct, findProductByRouteSlug } from '../lib/dealsSync';
 import { AnimatedLink } from '../components/AnimatedLink';
 import { ProductCard } from '../components/ProductCard';
 import { ResilientImage } from '../components/ResilientImage';
 
 export function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { products, addToBag, setBagDrawerOpen } = useStore();
+  const [searchParams] = useSearchParams();
+  const dealParam = searchParams.get('deal');
+  const { products, liveDeals, addToBag, setBagDrawerOpen } = useStore();
 
-  const product = products.find((p) => p.slug === slug);
-  const [selectedVariant, setSelectedVariant] = useState('');
+  const { product, matchedDeal } = useMemo(
+    () => findProductByRouteSlug(slug, products, liveDeals),
+    [slug, products, liveDeals]
+  );
+
+  const activeLinkedDeal = useMemo(() => {
+    if (dealParam) {
+      const explicit = liveDeals.find(
+        (d) => d.id === dealParam && d.active && !d.deleted && d.endsAt > Date.now()
+      );
+      if (explicit) return explicit;
+    }
+    return matchedDeal;
+  }, [dealParam, liveDeals, matchedDeal]);
+
+  const sizes = useMemo(() => (product ? getProductSizes(product) : []), [product]);
+  const [selectedSizeLabel, setSelectedSizeLabel] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
     if (product) {
-      setSelectedVariant(product.variants[0] || product.unit);
+      const productSizes = getProductSizes(product);
+      const dealSizeMatch =
+        dealParam && activeLinkedDeal?.dealSize
+          ? productSizes.find((s) => s.size === activeLinkedDeal.dealSize && s.inStock)
+          : undefined;
+      const firstAvailable =
+        dealSizeMatch || productSizes.find((s) => s.inStock) || productSizes[0];
+      setSelectedSizeLabel(firstAvailable?.size || product.variants[0] || product.unit);
       setQuantity(1);
       setAdded(false);
     }
-  }, [product]);
+    // Only reset size/quantity when navigating to a different product or deal link
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id, dealParam, activeLinkedDeal?.dealSize]);
 
   if (!product) {
     return (
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
-        <h1 className="font-display text-2xl font-bold text-slate-900">Product not found</h1>
+        <h1 className="font-display text-2xl font-bold text-slate-900">Outfit not found</h1>
         <p className="text-sm text-slate-600">
-          This item may have moved or been updated at the counter.
+          This clothing item may have moved or been updated at the counter.
         </p>
         <AnimatedLink
           to="/category/all"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1E3A8A] text-white text-sm font-semibold"
         >
-          Browse All Products
+          Browse All Clothing
         </AnimatedLink>
       </div>
     );
   }
 
   const section = getSectionBySlug(product.sectionSlug);
-  const related = products
-    .filter((p) => p.sectionSlug === product.sectionSlug && p.id !== product.id)
-    .slice(0, 3);
+  const sameSection = products.filter(
+    (p) => p.sectionSlug === product.sectionSlug && p.id !== product.id
+  );
+  const otherStyles = products.filter(
+    (p) => p.id !== product.id && p.sectionSlug !== product.sectionSlug
+  );
+  const related = [...sameSection, ...otherStyles].slice(0, 4);
 
-  const savings = Math.max(0, product.mrp - product.price);
+  const activeSize =
+    sizes.find((s) => s.size === selectedSizeLabel) || sizes[0];
+  const activePrice = activeSize?.price ?? product.price;
+  const activeMrp = Math.max(activePrice, activeSize?.mrp ?? product.mrp);
+  const canReserve = Boolean(product.inStock && (activeSize ? activeSize.inStock : true));
+  const savings = Math.max(0, activeMrp - activePrice);
+  const discountPct = activeMrp > activePrice ? Math.round((savings / activeMrp) * 100) : 0;
 
   const handleReserve = () => {
-    if (!product.inStock) return;
-    addToBag(product, selectedVariant, quantity);
+    if (!canReserve) return;
+    addToBag(
+      product,
+      activeSize?.size || product.variants[0] || product.unit,
+      quantity,
+      activePrice,
+      activeMrp
+    );
     setAdded(true);
     setBagDrawerOpen(true);
   };
@@ -67,7 +111,6 @@ export function ProductDetailPage() {
           <span>Back to {section?.name || 'Catalog'}</span>
         </AnimatedLink>
 
-        {/* Contiguous Purchase Module */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-7 lg:sticky lg:top-24">
             <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200">
@@ -75,13 +118,15 @@ export function ProductDetailPage() {
                 src={product.image}
                 alt={product.name}
                 fallbackTitle={product.name}
-                className={`w-full h-full object-cover ${
-                  !product.inStock ? 'opacity-65 grayscale-[25%]' : ''
+                loading="eager"
+                fetchPriority="high"
+                className={`w-full h-full object-cover object-[50%_20%] ${
+                  !canReserve ? 'opacity-65 grayscale-[25%]' : ''
                 }`}
               />
-              {!product.inStock && (
+              {!canReserve && (
                 <span className="absolute top-3.5 left-3.5 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold shadow-sm">
-                  Out of Stock
+                  {product.inStock ? `Size ${activeSize?.size} Out of Stock` : 'Out of Stock'}
                 </span>
               )}
             </div>
@@ -104,45 +149,102 @@ export function ProductDetailPage() {
               </p>
             </div>
 
+            {activeLinkedDeal && (
+              <div className="rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#0F172A] border border-amber-400/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-white shadow-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Zap className="w-4 h-4 text-amber-300 fill-current shrink-0" />
+                  <div className="min-w-0">
+                    <span className="font-display text-xs sm:text-sm font-extrabold tracking-wide text-amber-300 uppercase">
+                      DEAL IS LIVE!
+                    </span>
+                    <span className="ml-2 font-mono text-xs sm:text-sm font-bold text-white">
+                      {formatINR(activeLinkedDeal.offerPrice)}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const reservable = dealToReservableProduct(activeLinkedDeal, products);
+                    const dealSize =
+                      activeLinkedDeal.dealSize ||
+                      activeSize?.size ||
+                      reservable.variants[0] ||
+                      reservable.unit;
+                    addToBag(
+                      reservable,
+                      dealSize,
+                      quantity,
+                      activeLinkedDeal.offerPrice,
+                      Math.max(activeLinkedDeal.offerPrice, activeLinkedDeal.originalMrp)
+                    );
+                    setAdded(true);
+                    setBagDrawerOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer shrink-0"
+                >
+                  Reserve Deal {formatINR(activeLinkedDeal.offerPrice)}
+                </button>
+              </div>
+            )}
+
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-baseline justify-between gap-4">
               <div className="flex items-baseline gap-2.5">
                 <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
-                  {formatINR(product.price)}
+                  {formatINR(activePrice)}
                 </span>
-                {product.mrp > product.price && (
+                {activeMrp > activePrice && (
                   <span className="font-mono text-sm text-slate-400 line-through tabular-nums">
-                    {formatINR(product.mrp)}
+                    {formatINR(activeMrp)}
                   </span>
                 )}
               </div>
               {savings > 0 && (
                 <span className="text-xs font-semibold text-emerald-700 tabular-nums">
-                  Save {formatINR(savings)}
+                  Save {formatINR(savings)} ({discountPct}% OFF)
                 </span>
               )}
             </div>
 
-            {/* Variant Selector */}
-            {product.variants.length > 0 && (
+            {/* Size-Wise Price Selector */}
+            {sizes.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-700">
-                  Select Pack / Size
-                </p>
+                <div className="flex items-center justify-between text-xs">
+                  <p className="font-semibold text-slate-700">
+                    Select Garment Size
+                  </p>
+                  {activeSize && (
+                    <span className="font-mono text-slate-500">
+                      Size {activeSize.size} · {formatINR(activePrice)}
+                    </span>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-2">
-                  {product.variants.map((variant) => (
-                    <button
-                      key={variant}
-                      type="button"
-                      onClick={() => setSelectedVariant(variant)}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                        selectedVariant === variant
-                          ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white'
-                          : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
-                      }`}
-                    >
-                      {variant}
-                    </button>
-                  ))}
+                  {sizes.map((sz) => {
+                    const isSelected = activeSize?.size === sz.size;
+                    return (
+                      <button
+                        key={sz.size}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSizeLabel(sz.size);
+                          setAdded(false);
+                        }}
+                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                          isSelected
+                            ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white'
+                            : sz.inStock && product.inStock
+                            ? 'border-slate-300 bg-white text-slate-700 hover:border-[#1E3A8A]/50'
+                            : 'border-slate-200 bg-slate-100 text-slate-400 line-through'
+                        }`}
+                      >
+                        <span>{sz.size}</span>
+                        <span className={`font-mono text-[11px] ${isSelected ? 'text-amber-300' : 'text-slate-500'}`}>
+                          {formatINR(sz.price)}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -152,7 +254,7 @@ export function ProductDetailPage() {
               <div className="inline-flex items-center border border-slate-300 rounded-xl h-12 bg-white">
                 <button
                   type="button"
-                  disabled={!product.inStock}
+                  disabled={!canReserve}
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                   aria-label="Decrease quantity"
                   className="w-11 h-full inline-flex items-center justify-center text-slate-700 hover:bg-slate-50 rounded-l-xl cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
@@ -164,7 +266,7 @@ export function ProductDetailPage() {
                 </span>
                 <button
                   type="button"
-                  disabled={!product.inStock}
+                  disabled={!canReserve}
                   onClick={() => setQuantity((q) => q + 1)}
                   aria-label="Increase quantity"
                   className="w-11 h-full inline-flex items-center justify-center text-slate-700 hover:bg-slate-50 rounded-r-xl cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
@@ -175,25 +277,25 @@ export function ProductDetailPage() {
 
               <button
                 type="button"
-                disabled={!product.inStock}
+                disabled={!canReserve}
                 onClick={handleReserve}
                 className={`flex-1 h-12 px-5 rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors ${
-                  !product.inStock
+                  !canReserve
                     ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
                     : 'bg-[#1E3A8A] hover:bg-[#172E6E] text-white cursor-pointer'
                 }`}
               >
-                {!product.inStock ? (
+                {!canReserve ? (
                   <span>Out of Stock</span>
                 ) : added ? (
                   <>
                     <Check className="w-4 h-4" />
-                    <span>Reserved in Pickup Bag</span>
+                    <span>Reserved in Bag ({activeSize?.size})</span>
                   </>
                 ) : (
                   <>
                     <ShoppingBag className="w-4 h-4" />
-                    <span>Reserve for Store Pickup</span>
+                    <span>Reserve Size {activeSize?.size}</span>
                   </>
                 )}
               </button>
@@ -206,13 +308,13 @@ export function ProductDetailPage() {
               </p>
               <p className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>Pay at Express Counter via Cash, UPI, or Card</span>
+                <span>4-Digit Express Pickup Code · Pay Cash / UPI / Card after check</span>
               </p>
             </div>
 
             {product.highlights.length > 0 && (
               <div className="pt-2 space-y-2">
-                <p className="text-xs font-semibold text-slate-800">Product Highlights</p>
+                <p className="text-xs font-semibold text-slate-800">Fabric &amp; Fit Highlights</p>
                 <ul className="space-y-1.5 text-sm text-slate-600 list-disc pl-5">
                   {product.highlights.map((h) => (
                     <li key={h}>{h}</li>
@@ -225,13 +327,13 @@ export function ProductDetailPage() {
       </div>
 
       {related.length > 0 && (
-        <section className="pt-8 border-t border-slate-200 space-y-6">
-          <h2 className="font-display text-2xl font-bold text-slate-900">
-            More from {section?.name}
+        <section className="pt-8 border-t border-slate-200 space-y-5">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
+            More Outfits from {section?.name || 'Shankar Mall'}
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {related.map((item, idx) => (
-              <ProductCard key={item.id} product={item} index={idx} />
+              <ProductCard key={item.id} product={item} index={idx} compact />
             ))}
           </div>
         </section>

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useLayoutEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import { StoreProvider } from './context/StoreContext';
@@ -15,10 +15,8 @@ import { ProductDetailPage } from './pages/ProductDetailPage';
 import { SearchPage } from './pages/SearchPage';
 import { SearchResultsPage } from './pages/SearchResultsPage';
 import { SectionsOverviewPage } from './pages/SectionsOverviewPage';
+import { LiveDealsPage } from './pages/LiveDealsPage';
 
-const QuickListPage = lazy(() =>
-  import('./pages/QuickListPage').then((m) => ({ default: m.QuickListPage }))
-);
 const TrackOrderPage = lazy(() =>
   import('./pages/TrackOrderPage').then((m) => ({ default: m.TrackOrderPage }))
 );
@@ -46,8 +44,8 @@ const PrivacyPage = lazy(() =>
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
   }, [pathname, search]);
   return null;
 }
@@ -68,19 +66,20 @@ function AnimatedRoutesShell() {
   return (
     <motion.div
       key={`${location.pathname}${location.search}`}
-      initial={isSearchMorph ? { opacity: 0 } : { opacity: 0, y: 5 }}
+      initial={isSearchMorph ? { opacity: 0 } : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+      className="transform-gpu"
     >
       <Suspense fallback={<RouteFallback />}>
         <Routes location={location}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/live-deals" element={<LiveDealsPage />} />
           <Route path="/sections" element={<SectionsOverviewPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/search-results" element={<SearchResultsPage />} />
           <Route path="/category/:slug" element={<CategoryPage />} />
           <Route path="/product/:slug" element={<ProductDetailPage />} />
-          <Route path="/quick-list" element={<QuickListPage />} />
           <Route path="/track-order" element={<TrackOrderPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/manager" element={<ManagerPortalPage />} />
@@ -111,7 +110,7 @@ function AppShell() {
         <AnimatedRoutesShell />
       </main>
 
-      {!isManagerRoute && <Footer />}
+      {isHomeRoute && <Footer />}
       {isHomeRoute && <MobilePillDock />}
     </div>
   );

@@ -9,6 +9,7 @@ import {
   validateBookingCustomerInput,
 } from '../lib/bookingStore';
 import { BranchName, PickupSlot } from '../lib/types';
+import { AnimatedLink } from './AnimatedLink';
 import { QrPassCard } from './QrPassCard';
 import { ResilientImage } from './ResilientImage';
 
@@ -34,6 +35,7 @@ export function BagDrawer() {
     submitStandardBooking,
     lastCreatedPass,
     setLastCreatedPass,
+    siteSettings,
   } = useStore();
 
   const { animatedNavigate } = useMotionNav();
@@ -64,7 +66,7 @@ export function BagDrawer() {
         pickupSlot,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create booking.');
+      setError(err instanceof Error ? err.message : 'Unable to generate pickup code.');
     }
   };
 
@@ -76,9 +78,9 @@ export function BagDrawer() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             onClick={closeDrawer}
-            className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/45 will-change-[opacity]"
             aria-hidden="true"
           />
 
@@ -86,19 +88,19 @@ export function BagDrawer() {
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+            transition={{ type: 'spring', damping: 35, stiffness: 400, mass: 0.78 }}
             aria-label="Pickup Bag and Quick-Book Drawer"
-            className="relative w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col z-10"
+            className="relative w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col z-10 will-change-transform transform-gpu"
           >
             <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
-                  {lastCreatedPass ? 'Booking Pass Ready' : 'Your Pickup Bag'}
+                  {lastCreatedPass ? 'Pickup Code Ready' : 'Your Fashion Bag'}
                 </h2>
                 <p className="text-xs text-slate-500">
                   {lastCreatedPass
-                    ? 'Show this QR code at the Express Counter'
-                    : `${bagSummary.itemCount} items · Zero-login 2-tap booking`}
+                    ? 'Show or tell this 4-digit Pickup Code at the Express Counter'
+                    : `${bagSummary.itemCount} items · Zero-login Express reservation`}
                 </p>
               </div>
               <button
@@ -117,8 +119,8 @@ export function BagDrawer() {
                   <QrPassCard
                     booking={lastCreatedPass}
                     onTrackClick={() => {
-                      const passId = lastCreatedPass.id;
-                      animatedNavigate(`/track-order?id=${encodeURIComponent(passId)}`, {
+                      const code = lastCreatedPass.pickupCode;
+                      animatedNavigate(`/track-order?id=${encodeURIComponent(code)}`, {
                         onBeforeNavigate: () => {
                           setLastCreatedPass(null);
                           closeDrawer();
@@ -131,7 +133,7 @@ export function BagDrawer() {
                     onClick={() => setLastCreatedPass(null)}
                     className="w-full py-2.5 text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
                   >
-                    Start Another Order
+                    Reserve More Outfits
                   </button>
                 </div>
               ) : bag.length === 0 ? (
@@ -143,7 +145,7 @@ export function BagDrawer() {
                     Your pickup bag is empty
                   </p>
                   <p className="text-sm text-slate-500 mt-1 max-w-xs">
-                    Reserve chocolates, dresses, toys, skin care, snacks, or grains online and pay at our Express Counter.
+                    Select your exact size on shirts, sarees, western wear, denim, or kids&apos; outfits and reserve with a 4-digit Pickup Code.
                   </p>
                   <div className="mt-6 flex flex-col gap-2.5 w-full max-w-xs">
                     <button
@@ -153,16 +155,16 @@ export function BagDrawer() {
                       }}
                       className="w-full py-2.5 px-4 rounded-lg bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-[#172E6E] cursor-pointer"
                     >
-                      Browse Store Sections
+                      Browse Clothing Sections
                     </button>
                     <button
                       type="button"
                       onClick={() => {
-                        animatedNavigate('/quick-list', { onBeforeNavigate: closeDrawer });
+                        animatedNavigate('/track-order', { onBeforeNavigate: closeDrawer });
                       }}
                       className="w-full py-2.5 px-4 rounded-lg border border-slate-200 text-slate-800 text-sm font-medium hover:bg-slate-50 cursor-pointer"
                     >
-                      Upload Handwritten List Instead
+                      Track Existing 4-Digit Code
                     </button>
                   </div>
                 </div>
@@ -172,21 +174,36 @@ export function BagDrawer() {
                   <ul className="divide-y divide-slate-100">
                     {bag.map((item) => (
                       <li
-                        key={`${item.productId}-${item.variant}`}
+                        key={`${item.productId}::${item.variant}`}
                         className="py-3.5 flex items-start gap-3"
                       >
-                        <ResilientImage
-                          src={item.image}
-                          alt={item.name}
-                          className="w-16 h-14 rounded-lg object-cover bg-slate-100 shrink-0"
-                        />
+                        <AnimatedLink
+                          to={item.slug ? `/product/${item.slug}` : '/category/all'}
+                          onBeforeNavigate={closeDrawer}
+                          className="shrink-0 block rounded-lg overflow-hidden hover:opacity-90 transition-opacity"
+                        >
+                          <ResilientImage
+                            src={item.image}
+                            alt={item.name}
+                            className="w-16 h-14 rounded-lg object-cover bg-slate-100"
+                          />
+                        </AnimatedLink>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-slate-900 truncate">
-                            {item.name}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {item.brand} · {item.variant}
-                          </p>
+                          <AnimatedLink
+                            to={item.slug ? `/product/${item.slug}` : '/category/all'}
+                            onBeforeNavigate={closeDrawer}
+                            className="block group"
+                          >
+                            <p className="text-sm font-semibold text-slate-900 group-hover:text-[#1E3A8A] truncate transition-colors">
+                              {item.name}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {item.brand} · Size{' '}
+                              <span className="font-mono font-semibold text-slate-800">
+                                {item.variant}
+                              </span>
+                            </p>
+                          </AnimatedLink>
                           <div className="mt-2 flex items-center justify-between gap-2">
                             <div className="inline-flex items-center border border-slate-200 rounded-lg">
                               <button
@@ -240,7 +257,7 @@ export function BagDrawer() {
                       <span className="font-mono tabular-nums">{formatINR(bagSummary.totalMrp)}</span>
                     </div>
                     <div className="flex justify-between text-emerald-700 font-medium">
-                      <span>Shankar Mall Savings</span>
+                      <span>{siteSettings.mallName} Savings</span>
                       <span className="font-mono tabular-nums">-{formatINR(bagSummary.savings)}</span>
                     </div>
                     <div className="flex justify-between text-slate-900 font-bold text-base pt-2 border-t border-slate-200">
@@ -249,14 +266,14 @@ export function BagDrawer() {
                     </div>
                   </div>
 
-                  {/* Zero-Login 2-Tap Quick-Book Form */}
+                  {/* Zero-Login 2-Tap Express Pickup Form */}
                   <form onSubmit={handleConfirmBooking} className="space-y-4">
                     <div>
                       <h3 className="font-display text-base font-bold text-slate-900">
-                        Express Pickup Details
+                        Express Counter Reservation
                       </h3>
                       <p className="text-xs text-slate-500">
-                        No account or password needed. Pay only when you collect.
+                        Get your instant 4-digit Pickup Code — no phone login required.
                       </p>
                     </div>
 
@@ -286,16 +303,15 @@ export function BagDrawer() {
 
                     <div className="space-y-1.5">
                       <label htmlFor="bag-phone" className="block text-xs font-semibold text-slate-700">
-                        10-Digit WhatsApp Number
+                        WhatsApp / Contact Number <span className="text-slate-400 font-normal">(Optional)</span>
                       </label>
                       <input
                         id="bag-phone"
                         type="tel"
                         inputMode="numeric"
-                        required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="e.g., 9835123456"
+                        placeholder="Optional 10-digit WhatsApp"
                         className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm font-mono tabular-nums outline-none"
                       />
                     </div>
@@ -354,7 +370,7 @@ export function BagDrawer() {
                       type="submit"
                       className="w-full py-3.5 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
-                      <span>Generate Booking Pass</span>
+                      <span>Generate 4-Digit Pickup Code</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </form>

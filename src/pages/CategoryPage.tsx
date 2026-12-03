@@ -9,7 +9,7 @@ type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
 export function CategoryPage() {
   const { slug = 'all' } = useParams<{ slug: string }>();
-  const { products } = useStore();
+  const { products, siteSettings } = useStore();
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
   const section = slug === 'all' ? undefined : getSectionBySlug(slug);
@@ -30,15 +30,15 @@ export function CategoryPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200">
         <div className="space-y-1.5">
           <p className="text-xs font-semibold text-[#1E3A8A]">
-            {section ? 'Store Section' : 'All Store Sections'} · Shankar Mall Dhanbad
+            {section ? 'Clothing Section' : 'All Fashion Wings'} · {siteSettings.mallName}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
-            {section ? section.name : 'Complete Store Catalog'}
+            {section ? section.name : 'Complete Fashion Catalog'}
           </h1>
           <p className="text-sm text-slate-600 max-w-2xl">
             {section
               ? section.description
-              : 'Browse every item available for instant Click & Collect reservation across Hirapur and Rangatand.'}
+              : 'Pick your exact size across every clothing section and reserve with a 4-digit Express Pickup Code.'}
           </p>
         </div>
 
@@ -89,16 +89,16 @@ export function CategoryPage() {
       {filteredProducts.length === 0 ? (
         <div className="py-16 text-center border border-slate-200 rounded-2xl bg-slate-50">
           <p className="font-display text-lg font-semibold text-slate-900">
-            No items found in this section
+            No outfits found in this section
           </p>
           <p className="text-sm text-slate-500 mt-1">
-            You can request any specific brand using Snap &amp; Send List.
+            Browse all fashion wings to explore available styles and sizes.
           </p>
           <AnimatedLink
-            to="/quick-list"
+            to="/category/all"
             className="inline-block mt-4 px-5 py-2.5 rounded-lg bg-[#1E3A8A] text-white text-sm font-semibold"
           >
-            Go to Snap &amp; Send List
+            Browse All Clothing
           </AnimatedLink>
         </div>
       ) : (

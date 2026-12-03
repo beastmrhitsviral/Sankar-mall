@@ -5,18 +5,17 @@ import { AnimatedLink } from '../components/AnimatedLink';
 import { ProductCard } from '../components/ProductCard';
 
 export function SectionsOverviewPage() {
-  const { products } = useStore();
+  const { products, siteSettings } = useStore();
 
   return (
     <div className="max-w-4xl mx-auto px-3.5 sm:px-6 py-6 sm:py-10 pb-16 space-y-8">
-      {/* Page Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
         <div>
           <p className="text-xs font-semibold text-[#1E3A8A]">
-            Shankar Mall Directory
+            {siteSettings.mallName} Fashion Directory
           </p>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
-            All Store Sections &amp; Products
+            All 6 Clothing Sections &amp; Styles
           </h1>
         </div>
 
@@ -29,7 +28,7 @@ export function SectionsOverviewPage() {
         </AnimatedLink>
       </div>
 
-      {/* Each of the 8 Sections: Section Name + Browse All + 4 Compact Products (2 per horizontal row) */}
+      {/* Each of the 6 Clothing Sections */}
       <div className="space-y-8">
         {SECTIONS.map((section, sectionIdx) => {
           const sectionItems = getProductsBySection(products, section.slug).slice(0, 4);
@@ -56,14 +55,14 @@ export function SectionsOverviewPage() {
                 </AnimatedLink>
               </div>
 
-              {/* Always 2 products per horizontal line, 4 products = 2x2 compact rows */}
               <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                {sectionItems.map((product) => (
+                {sectionItems.map((product, itemIdx) => (
                   <ProductCard
                     key={product.id}
                     product={product}
+                    index={itemIdx}
                     compact
-                    priority={sectionIdx === 0}
+                    priority={sectionIdx <= 1}
                   />
                 ))}
               </div>
@@ -72,13 +71,12 @@ export function SectionsOverviewPage() {
         })}
       </div>
 
-      {/* Bottom All-Products Action */}
       <div className="pt-4 border-t border-slate-200 flex justify-center">
         <AnimatedLink
           to="/category/all"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
         >
-          <span>Browse All Products</span>
+          <span>Browse All Clothing</span>
           <ArrowRight className="w-4 h-4" />
         </AnimatedLink>
       </div>

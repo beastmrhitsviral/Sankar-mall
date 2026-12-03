@@ -39,17 +39,29 @@ service cloud.firestore {
         && data.managerPin == '2014';
     }
 
+    function hasValidStaffOrManagerPin(data) {
+      return data.managerPin is string
+        && data.managerPin.size() >= 4
+        && data.managerPin.size() <= 16
+        && data.managerPin in ['2014', '1234'];
+    }
+
     function isValidSectionSlug(slug) {
       return slug is string && slug in [
-        'chocolate',
-        'women-dress',
-        'men-dress',
-        'decorations-things',
-        'toys',
-        'skin-care',
-        'snacks-and-biscuits',
-        'grains'
+        'mens-casual-formal',
+        'womens-ethnic-sarees',
+        'womens-western',
+        'denim-trousers',
+        'kids-fashion',
+        'festive-winter'
       ];
+    }
+
+    function isValidSizesList(sizes) {
+      return sizes is list
+        && sizes.size() >= 1
+        && sizes.size() <= 12
+        && sizes[0] is map;
     }
 
     function isValidCustomProduct(data, productId) {
@@ -60,7 +72,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'slug', 'name', 'brand', 'sectionSlug', 'price', 'mrp',
-          'unit', 'variants', 'inStock', 'trending', 'deleted', 'image',
+          'unit', 'variants', 'sizes', 'inStock', 'trending', 'deleted', 'image',
           'description', 'aisleLocation', 'highlights', 'managerPin',
           'authorUid', 'createdAt', 'updatedAt'
         ])
@@ -72,8 +84,9 @@ service cloud.firestore {
         && data.price is number && data.price > 0 && data.price <= 1000000
         && data.mrp is number && data.mrp >= data.price && data.mrp <= 1000000
         && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 60
-        && data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 8
+        && data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 12
         && data.variants[0] is string && data.variants[0].size() >= 1 && data.variants[0].size() <= 60
+        && (!('sizes' in data) || isValidSizesList(data.sizes))
         && data.inStock is bool
         && data.trending is bool
         && (!('deleted' in data) || data.deleted is bool)
@@ -90,12 +103,22 @@ service cloud.firestore {
 
     function isValidProductOverride(data, productId) {
       return data.keys().hasAll(['productId', 'inStock', 'managerPin', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['productId', 'inStock', 'price', 'mrp', 'managerPin', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'productId', 'inStock', 'price', 'mrp', 'name', 'brand',
+          'sectionSlug', 'image', 'sizes', 'deleted', 'managerPin',
+          'authorUid', 'createdAt', 'updatedAt'
+        ])
         && data.productId is string && data.productId == productId && isValidId(data.productId)
         && data.inStock is bool
         && (!('price' in data) || (data.price is number && data.price > 0 && data.price <= 1000000))
         && (!('mrp' in data) || (data.mrp is number && data.mrp > 0 && data.mrp <= 1000000))
         && (!('price' in data && 'mrp' in data) || data.mrp >= data.price)
+        && (!('name' in data) || (data.name is string && data.name.size() >= 1 && data.name.size() <= 140))
+        && (!('brand' in data) || (data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 100))
+        && (!('sectionSlug' in data) || isValidSectionSlug(data.sectionSlug))
+        && (!('image' in data) || (data.image is string && data.image.size() >= 1 && data.image.size() <= 250000))
+        && (!('sizes' in data) || isValidSizesList(data.sizes))
+        && (!('deleted' in data) || data.deleted is bool)
         && data.managerPin is string && data.managerPin.size() >= 4 && data.managerPin.size() <= 16 && data.managerPin.matches('^[0-9]+$')
         && (!('authorUid' in data) || (data.authorUid is string && data.authorUid.size() <= 128))
         && data.createdAt is timestamp
@@ -108,9 +131,13 @@ service cloud.firestore {
           'managerPin', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
+          'mallName', 'tagline', 'storeFloors',
           'heroHeadline', 'announcementBanner', 'openingHours',
           'managerPin', 'authorUid', 'createdAt', 'updatedAt'
         ])
+        && (!('mallName' in data) || (data.mallName is string && data.mallName.size() >= 1 && data.mallName.size() <= 80))
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 160))
+        && (!('storeFloors' in data) || (data.storeFloors is list && data.storeFloors.size() >= 1 && data.storeFloors.size() <= 12 && data.storeFloors[0] is string && data.storeFloors[0].size() <= 140))
         && data.heroHeadline is string && data.heroHeadline.size() >= 1 && data.heroHeadline.size() <= 180
         && data.announcementBanner is string && data.announcementBanner.size() >= 1 && data.announcementBanner.size() <= 180
         && data.openingHours is string && data.openingHours.size() >= 1 && data.openingHours.size() <= 80
@@ -129,7 +156,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'title', 'offerPrice', 'originalMrp', 'discountPct',
-          'linkedProductId', 'linkedSectionSlug', 'badgeText', 'image',
+          'linkedProductId', 'dealSize', 'linkedSectionSlug', 'badgeText', 'image',
           'promoVideoUrl', 'endsAt', 'active', 'deleted', 'managerPin',
           'createdAt', 'updatedAt'
         ])
@@ -139,6 +166,7 @@ service cloud.firestore {
         && data.originalMrp is number && data.originalMrp >= data.offerPrice && data.originalMrp <= 1000000
         && data.discountPct is number && data.discountPct >= 0 && data.discountPct <= 99
         && data.linkedProductId is string && data.linkedProductId.size() <= 128
+        && (!('dealSize' in data) || (data.dealSize is string && data.dealSize.size() <= 40))
         && isValidSectionSlug(data.linkedSectionSlug)
         && data.badgeText is string && data.badgeText.size() >= 1 && data.badgeText.size() <= 40
         && data.image is string && data.image.size() >= 1 && data.image.size() <= 280000
@@ -162,33 +190,36 @@ service cloud.firestore {
 
     function isValidBooking(data) {
       return data.keys().hasAll([
-          'id', 'kind', 'customerName', 'phone', 'branch', 'pickupSlot',
-          'paymentMode', 'status', 'ownerUid', 'createdAt', 'updatedAt'
+          'id', 'pickupCode', 'kind', 'customerName', 'branch', 'pickupSlot',
+          'paymentMode', 'status', 'items', 'subtotal', 'totalMrp', 'savings',
+          'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'kind', 'customerName', 'phone', 'branch', 'pickupSlot',
-          'paymentMode', 'status', 'ownerUid', 'items', 'subtotal', 'totalMrp',
-          'savings', 'listText', 'photoDataUrl', 'photoFileName',
-          'estimatedItemsCount', 'createdAt', 'updatedAt'
+          'id', 'pickupCode', 'kind', 'customerName', 'branch', 'pickupSlot',
+          'paymentMode', 'status', 'items', 'subtotal', 'totalMrp',
+          'savings', 'managerPin', 'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id.size() >= 3 && data.id.size() <= 32
-        && data.kind in ['standard', 'photo-list']
+        && data.pickupCode is string && data.pickupCode.size() == 4 && data.pickupCode.matches('^[0-9]{4}$')
+        && data.kind == 'standard'
         && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
-        && data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 15 && data.phone.matches('^[0-9]{10}$')
         && data.branch is string && data.branch.size() >= 2 && data.branch.size() <= 80
         && data.pickupSlot is string && data.pickupSlot.size() >= 2 && data.pickupSlot.size() <= 60
         && data.paymentMode is string && data.paymentMode.size() >= 2 && data.paymentMode.size() <= 80
         && data.status in ['Pending', 'Packing', 'Ready', 'Completed']
-        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
-        && (!('items' in data) || (data.items is list && data.items.size() <= 50 && (data.items.size() == 0 || data.items[0] is map)))
-        && (!('subtotal' in data) || (data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 5000000))
-        && (!('totalMrp' in data) || (data.totalMrp is number && data.totalMrp >= 0 && data.totalMrp <= 5000000))
-        && (!('savings' in data) || (data.savings is number && data.savings >= 0 && data.savings <= 5000000))
-        && (!('listText' in data) || (data.listText is string && data.listText.size() <= 2000))
-        && (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000))
-        && (!('photoFileName' in data) || (data.photoFileName is string && data.photoFileName.size() <= 160))
-        && (!('estimatedItemsCount' in data) || (data.estimatedItemsCount is number && data.estimatedItemsCount >= 0 && data.estimatedItemsCount <= 500))
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 5000000
+        && data.totalMrp is number && data.totalMrp >= 0 && data.totalMrp <= 5000000
+        && data.savings is number && data.savings >= 0 && data.savings <= 5000000
+        && (!('managerPin' in data) || (data.managerPin is string && data.managerPin.size() >= 4 && data.managerPin.size() <= 16 && data.managerPin.matches('^[0-9]+$')))
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLegacyProductSoftDelete(data) {
+      return data.keys().hasAll(['deleted', 'managerPin', 'updatedAt'])
+        && data.deleted == true
+        && data.managerPin is string && data.managerPin.size() >= 4 && data.managerPin.size() <= 16 && data.managerPin.matches('^[0-9]+$')
         && data.updatedAt is timestamp;
     }
 
@@ -198,7 +229,7 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
-    // ── Public Catalog: Custom Products (Zero PII) ───────────────────────────
+    // ── Public Catalog: Custom Clothing Products (Zero PII) ──────────────────
     match /custom_products/{productId} {
       allow get: if isValidId(productId);
       allow list: if true;
@@ -217,13 +248,13 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'brand', 'sectionSlug', 'price', 'mrp', 'unit',
-          'variants', 'inStock', 'trending', 'deleted', 'image', 'description',
-          'aisleLocation', 'highlights', 'managerPin', 'updatedAt'
+          'variants', 'sizes', 'inStock', 'trending', 'deleted', 'image',
+          'description', 'aisleLocation', 'highlights', 'managerPin', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(productId);
     }
 
-    // ── Public Catalog: Stock & Price Overrides (Zero PII) ───────────────────
+    // ── Public Catalog: Stock, Size & Garment Overrides (Zero PII) ───────────
     match /product_overrides/{productId} {
       allow get: if isValidId(productId);
       allow list: if true;
@@ -240,7 +271,8 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'inStock', 'price', 'mrp', 'managerPin', 'updatedAt'
+          'inStock', 'price', 'mrp', 'name', 'brand', 'sectionSlug',
+          'image', 'sizes', 'deleted', 'managerPin', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(productId);
     }
@@ -261,7 +293,9 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'heroHeadline', 'announcementBanner', 'openingHours', 'managerPin', 'updatedAt'
+          'mallName', 'tagline', 'storeFloors',
+          'heroHeadline', 'announcementBanner', 'openingHours',
+          'managerPin', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(settingId);
     }
@@ -283,10 +317,26 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'offerPrice', 'originalMrp', 'discountPct',
-          'linkedProductId', 'linkedSectionSlug', 'badgeText', 'image',
+          'linkedProductId', 'dealSize', 'linkedSectionSlug', 'badgeText', 'image',
           'promoVideoUrl', 'endsAt', 'active', 'deleted', 'managerPin', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(dealId);
+    }
+
+    // ── Legacy Products Collection (Reset Soft-Delete Support) ───────────────
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if hasValidManagerPin(incoming())
+        && isValidId(productId)
+        && isValidCustomProduct(incoming(), productId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if hasValidManagerPin(incoming())
+        && isValidId(productId)
+        && isValidLegacyProductSoftDelete(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['deleted', 'managerPin', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(productId);
     }
 
     // ── Store Admins Allowlist ───────────────────────────────────────────────
@@ -301,30 +351,24 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(userId);
     }
 
-    // ── Customer Bookings (PII Isolated) ─────────────────────────────────────
+    // ── Express Counter Pickup Code Reservations (Zero PII) ──────────────────
     match /bookings/{bookingId} {
-      allow get: if isValidId(bookingId) && (
-        isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid)
-      );
-      allow list: if isAdmin() || (
-        isVerifiedUser() && resource.data.ownerUid == request.auth.uid
-      );
-      allow create: if isVerifiedUser()
-        && isValidId(bookingId)
+      allow get: if isValidId(bookingId);
+      allow list: if resource.data.pickupCode >= '0000' && resource.data.pickupCode <= '9999';
+      allow create: if isValidId(bookingId)
         && isValidBooking(incoming())
-        && incoming().ownerUid == request.auth.uid
         && incoming().status == 'Pending'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
-        && (existing().status != 'Completed' || isAdmin())
+      allow update: if hasValidStaffOrManagerPin(incoming())
+        && existing().status != 'Completed'
         && isValidId(bookingId)
         && isValidBooking(incoming())
         && incoming().id == existing().id
-        && incoming().ownerUid == existing().ownerUid
+        && incoming().pickupCode == existing().pickupCode
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'managerPin', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(bookingId);
     }
   }

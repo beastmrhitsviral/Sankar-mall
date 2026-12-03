@@ -1,31 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { CheckCircle2, Clock, Package, Search } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Copy, Package, Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import {
-  buildPhotoListWhatsAppUrl,
-  buildStoreWhatsAppUrl,
-  findBookingsByQuery,
-  formatINR,
-} from '../lib/bookingStore';
+import { buildStoreWhatsAppUrl, findBookingsByQuery, formatINR } from '../lib/bookingStore';
 import { BookingRecord, OrderStatus } from '../lib/types';
+import { AnimatedLink } from '../components/AnimatedLink';
 
 const STEPS: { key: OrderStatus; label: string; description: string }[] = [
   {
     key: 'Pending',
-    label: 'Booking Received',
-    description: 'Confirmed at Shankar Mall packing desk',
+    label: 'Code Generated',
+    description: 'Confirmed at Fashion Express Pickup desk',
   },
   {
     key: 'Packing',
-    label: 'Staff Packing',
-    description: 'Team is gathering and verifying your items',
+    label: 'Packing Outfits',
+    description: 'Counter staff is picking & quality-checking your sizes',
   },
   {
     key: 'Ready',
     label: 'Ready at Counter',
-    description: 'Sealed at Express Counter for instant pickup',
+    description: 'Packed at Express Counter — show your 4-digit code',
   },
 ];
 
@@ -42,20 +38,21 @@ export function TrackOrderPage() {
 
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<BookingRecord[]>(() =>
-    initialQuery ? findBookingsByQuery(initialQuery) : []
+    initialQuery ? findBookingsByQuery(initialQuery, undefined, bookings) : []
   );
   const [searched, setSearched] = useState(Boolean(initialQuery));
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   useEffect(() => {
     if (query.trim()) {
-      setResults(findBookingsByQuery(query));
+      setResults(findBookingsByQuery(query, undefined, bookings));
     }
   }, [bookings, query]);
 
   const runSearch = (value: string) => {
     setQuery(value);
     setSearched(true);
-    setResults(findBookingsByQuery(value));
+    setResults(findBookingsByQuery(value, undefined, bookings));
     if (value.trim()) {
       setSearchParams({ id: value.trim() });
     }
@@ -66,15 +63,25 @@ export function TrackOrderPage() {
     runSearch(query);
   };
 
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      // Clipboard fallback
+    }
+    setCopiedCode(code);
+    window.setTimeout(() => setCopiedCode(null), 2000);
+  };
+
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
       <div className="space-y-2">
         <p className="text-xs font-semibold text-[#1E3A8A]">Live Express Counter Lookup</p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
-          Track Your Booking Pass
+          Track Your 4-Digit Pickup Code
         </h1>
         <p className="text-sm text-slate-600">
-          Enter your Booking ID (e.g. #SM-8412) or 10-digit WhatsApp mobile number.
+          Enter your 4-digit Pickup Code (e.g. 4829), Pass ID (#SM-4829), or your name.
         </p>
       </div>
 
@@ -85,8 +92,8 @@ export function TrackOrderPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Enter #SM-XXXX or 10-digit phone number"
-            aria-label="Booking ID or Phone Number"
+            placeholder="Enter 4-digit Pickup Code (e.g. 4829) or Customer Name"
+            aria-label="4-Digit Pickup Code or Name"
             className="w-full h-12 pl-10 pr-4 rounded-xl border border-slate-300 focus:border-[#1E3A8A] text-sm font-mono outline-none"
           />
         </div>
@@ -94,21 +101,21 @@ export function TrackOrderPage() {
           type="submit"
           className="h-12 px-6 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white font-semibold text-sm transition-colors cursor-pointer shrink-0"
         >
-          Track Order
+          Check Status
         </button>
       </form>
 
-      {/* Quick Demo Pass Selectors */}
+      {/* Quick Live Pass Selectors */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-slate-500 font-medium">Try seeded Dhanbad passes:</span>
-        {bookings.slice(0, 3).map((b) => (
+        <span className="text-slate-500 font-medium">Active counter codes:</span>
+        {bookings.slice(0, 4).map((b) => (
           <button
             key={b.id}
             type="button"
-            onClick={() => runSearch(b.id)}
+            onClick={() => runSearch(b.pickupCode)}
             className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:border-[#1E3A8A] font-mono text-slate-800 cursor-pointer transition-colors"
           >
-            {b.id} · {b.status}
+            #{b.pickupCode} · {b.status}
           </button>
         ))}
       </div>
@@ -116,10 +123,10 @@ export function TrackOrderPage() {
       {searched && results.length === 0 && (
         <div className="p-8 rounded-2xl border border-slate-200 bg-slate-50 text-center space-y-2">
           <p className="font-display text-lg font-semibold text-slate-900">
-            No booking found for &ldquo;{query}&rdquo;
+            No reservation found for &ldquo;{query}&rdquo;
           </p>
           <p className="text-sm text-slate-600">
-            Check your Booking Pass number (#SM-XXXX) or the 10-digit phone number used at checkout.
+            Check the 4-digit Pickup Code shown on your confirmation screen.
           </p>
         </div>
       )}
@@ -127,49 +134,87 @@ export function TrackOrderPage() {
       <div className="space-y-6">
         {results.map((booking) => {
           const activeStep = getStepIndex(booking.status);
-          const waHref =
-            booking.kind === 'standard'
-              ? buildStoreWhatsAppUrl(booking)
-              : buildPhotoListWhatsAppUrl(booking);
+          const waHref = buildStoreWhatsAppUrl(booking);
 
           return (
             <div
               key={booking.id}
-              className="border border-slate-200 rounded-2xl bg-white overflow-hidden"
+              className="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-xs"
             >
-              <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4 bg-slate-50/70">
+              {/* Bold 4-Digit Pickup Code Banner */}
+              <div className="p-5 sm:p-6 bg-[#0F172A] text-white flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono text-xl font-bold text-[#1E3A8A] tabular-nums">
-                      {booking.id}
+                  <p className="text-[11px] uppercase tracking-wider text-amber-300 font-bold">
+                    4-Digit Express Pickup Code
+                  </p>
+                  <div className="flex items-center gap-3 mt-1">
+                    <span className="font-mono text-4xl font-extrabold tracking-[0.2em] tabular-nums">
+                      {booking.pickupCode}
                     </span>
-                    <span className="text-xs text-slate-500">·</span>
-                    <span className="text-sm font-semibold text-slate-900">
-                      {booking.customerName}
-                    </span>
-                    {booking.status === 'Completed' && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold">
-                        Completed · Picked Up
-                      </span>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCode(booking.pickupCode)}
+                      className="h-9 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedCode === booking.pickupCode ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy Code</span>
+                        </>
+                      )}
+                    </button>
                   </div>
-                  <p className="text-xs text-slate-600 mt-1">
-                    {booking.branch} · Slot: {booking.pickupSlot}
+                  <p className="text-xs text-blue-200 mt-1.5">
+                    Show or tell this 4-digit Pickup Code at the Express Counter.
                   </p>
                 </div>
 
-                <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold transition-colors"
-                >
-                  WhatsApp Store Desk
-                </a>
+                <div className="text-right space-y-1">
+                  <p className="text-sm font-bold text-white">{booking.customerName}</p>
+                  <p className="text-xs text-blue-200">{booking.branch}</p>
+                  <p className="text-xs text-amber-300 font-mono">{booking.pickupSlot}</p>
+                </div>
               </div>
 
-              {/* Animated 3-Step Tracker */}
               <div className="p-5 sm:p-6 space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-500">Current Status:</span>
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold ${
+                        booking.status === 'Completed'
+                          ? 'bg-slate-900 text-white'
+                          : booking.status === 'Ready'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : booking.status === 'Packing'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-blue-100 text-blue-800'
+                      }`}
+                    >
+                      {booking.status === 'Completed'
+                        ? 'Completed · Handed Over'
+                        : booking.status === 'Ready'
+                        ? 'Packed & Ready at Counter'
+                        : booking.status}
+                    </span>
+                  </div>
+
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold transition-colors"
+                  >
+                    WhatsApp Store Desk
+                  </a>
+                </div>
+
+                {/* Animated 3-Step Tracker */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative">
                   {STEPS.map((step, idx) => {
                     const completed = idx <= activeStep;
@@ -211,56 +256,38 @@ export function TrackOrderPage() {
                   })}
                 </div>
 
-                {booking.kind === 'standard' ? (
-                  <div className="border-t border-slate-100 pt-4 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-                      <span>Reserved Items ({booking.items.length})</span>
-                      <span className="font-mono text-slate-900 tabular-nums">
-                        Payable at Counter: {formatINR(booking.subtotal)}
-                      </span>
-                    </div>
-                    <ul className="divide-y divide-slate-100">
-                      {booking.items.map((item) => (
-                        <li
-                          key={`${item.productId}-${item.variant}`}
-                          className="py-2 flex items-center justify-between text-sm"
-                        >
-                          <span className="text-slate-800">
-                            {item.name} ({item.variant}) × {item.quantity}
-                          </span>
-                          <span className="font-mono font-medium text-slate-900 tabular-nums">
-                            {formatINR(item.price * item.quantity)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                <div className="border-t border-slate-100 pt-4 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                    <span>Reserved Outfits ({booking.items.length})</span>
+                    <span className="font-mono text-slate-900 tabular-nums">
+                      Counter Payable: {formatINR(booking.subtotal)}
+                    </span>
                   </div>
-                ) : (
-                  <div className="border-t border-slate-100 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-                    {booking.listText && (
-                      <div>
-                        <p className="text-xs font-semibold text-slate-500 mb-1.5">
-                          Shopping List Notes
-                        </p>
-                        <pre className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-3 whitespace-pre-wrap font-sans">
-                          {booking.listText}
-                        </pre>
-                      </div>
-                    )}
-                    {booking.photoDataUrl && (
-                      <div>
-                        <p className="text-xs font-semibold text-slate-500 mb-1.5">
-                          Attached List Photo
-                        </p>
-                        <img
-                          src={booking.photoDataUrl}
-                          alt="Uploaded shopping list"
-                          className="max-h-48 rounded-lg border border-slate-200 bg-white object-contain"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
+                  <ul className="divide-y divide-slate-100">
+                    {booking.items.map((item) => (
+                      <li
+                        key={`${item.productId}-${item.variant}`}
+                        className="py-2 flex items-center justify-between text-sm gap-2"
+                      >
+                        {item.slug ? (
+                          <AnimatedLink
+                            to={`/product/${item.slug}`}
+                            className="text-slate-800 hover:text-[#1E3A8A] hover:underline truncate"
+                          >
+                            {item.name} (Size {item.variant}) × {item.quantity}
+                          </AnimatedLink>
+                        ) : (
+                          <span className="text-slate-800 truncate">
+                            {item.name} (Size {item.variant}) × {item.quantity}
+                          </span>
+                        )}
+                        <span className="font-mono font-medium text-slate-900 tabular-nums shrink-0">
+                          {formatINR(item.price * item.quantity)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
           );

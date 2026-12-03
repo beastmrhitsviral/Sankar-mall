@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
 
 interface ResilientImageProps {
@@ -10,6 +10,14 @@ interface ResilientImageProps {
   fetchPriority?: 'high' | 'low' | 'auto';
 }
 
+function optimizeImageSrc(src: string, fetchPriority: 'high' | 'low' | 'auto'): string {
+  if (!src || !src.includes('unsplash.com') || !src.includes('w=')) {
+    return src;
+  }
+  const targetWidth = fetchPriority === 'high' ? '1200' : '680';
+  return src.replace(/([?&])w=\d+/, `$1w=${targetWidth}`);
+}
+
 export function ResilientImage({
   src,
   alt,
@@ -18,21 +26,14 @@ export function ResilientImage({
   loading = 'lazy',
   fetchPriority = 'auto',
 }: ResilientImageProps) {
-  const imgRef = useRef<HTMLImageElement>(null);
   const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const resolvedSrc = optimizeImageSrc(src, fetchPriority);
 
   useEffect(() => {
     setFailed(false);
-    const el = imgRef.current;
-    if (el && el.complete && el.naturalWidth > 0) {
-      setLoaded(true);
-    } else {
-      setLoaded(false);
-    }
-  }, [src]);
+  }, [resolvedSrc]);
 
-  if (!src || failed) {
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 via-slate-50 to-blue-50/60 text-slate-500 p-4 text-center ${className}`}
@@ -49,16 +50,14 @@ export function ResilientImage({
 
   return (
     <img
-      ref={imgRef}
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       loading={loading}
       decoding="async"
       fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
-      onLoad={() => setLoaded(true)}
       onError={() => setFailed(true)}
-      className={`${className} transition-opacity duration-200 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+      className={className}
     />
   );
 }

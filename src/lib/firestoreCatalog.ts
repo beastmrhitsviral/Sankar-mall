@@ -3,33 +3,64 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
+import { DEFAULT_SITE_SETTINGS, PAYMENT_MODE_LABEL } from './bookingStore';
 import {
   PendingPublishState,
+  normalizeSectionSlug,
   sanitizeCustomProductPayload,
   sanitizeDocumentId,
   sanitizeManagerPin,
   sanitizeProductOverridePayload,
   sanitizeSiteSettingsPayload,
+  sanitizeSizesList,
 } from './catalogSync';
 import { sanitizeLiveDealPayload } from './dealsSync';
 import { OperationType, db, handleFirestoreError } from './firebase';
-import { LiveDeal, Product, ProductOverride, SiteSettings } from './types';
+import {
+  BagItem,
+  BookingRecord,
+  LiveDeal,
+  OrderStatus,
+  Product,
+  ProductOverride,
+  SiteSettings,
+  SizeOption,
+  StandardBooking,
+} from './types';
 
 const CUSTOM_PRODUCTS_COL = 'custom_products';
 const PRODUCT_OVERRIDES_COL = 'product_overrides';
 const SITE_SETTINGS_COL = 'site_settings';
 const SITE_SETTINGS_DOC_ID = 'storefront';
 const LIVE_DEALS_COL = 'live_deals';
+const BOOKINGS_COL = 'bookings';
+const LEGACY_PRODUCTS_COL = 'products';
 
 export interface PublicCatalogSnapshot {
   customProducts: Product[];
   overrides: Record<string, ProductOverride>;
   siteSettings: SiteSettings | null;
+}
+
+function parseRawSizes(raw: unknown, price: number, mrp: number, inStock: boolean): SizeOption[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const parsed: SizeOption[] = raw
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+    .map((entry) => ({
+      size: String(entry.size || 'Standard'),
+      price: typeof entry.price === 'number' && entry.price > 0 ? Math.round(entry.price) : price,
+      mrp: typeof entry.mrp === 'number' && entry.mrp > 0 ? Math.round(entry.mrp) : mrp,
+      inStock: typeof entry.inStock === 'boolean' ? entry.inStock : inStock,
+    }));
+  return parsed.length > 0 ? sanitizeSizesList(parsed, price, mrp, inStock) : undefined;
 }
 
 export function subscribePublicCatalog(callbacks: {
@@ -47,17 +78,25 @@ export function subscribePublicCatalog(callbacks: {
         const d = docSnap.data();
         if (d && d.deleted === true) return;
         if (d && typeof d.name === 'string' && typeof d.price === 'number') {
+          const mrp = typeof d.mrp === 'number' ? d.mrp : d.price;
+          const inStock = Boolean(d.inStock);
+          const sizes = parseRawSizes(d.sizes, d.price, mrp, inStock);
           items.push({
             id: String(d.id || docSnap.id),
             slug: String(d.slug || docSnap.id),
             name: d.name,
             brand: String(d.brand || 'Shankar Mall'),
-            sectionSlug: d.sectionSlug,
+            sectionSlug: normalizeSectionSlug(typeof d.sectionSlug === 'string' ? d.sectionSlug : undefined),
             price: d.price,
-            mrp: typeof d.mrp === 'number' ? d.mrp : d.price,
-            unit: String(d.unit || '1 Unit'),
-            variants: Array.isArray(d.variants) ? d.variants.map(String) : ['Standard Pack'],
-            inStock: Boolean(d.inStock),
+            mrp,
+            unit: String(d.unit || '100% Cotton'),
+            variants: Array.isArray(d.variants)
+              ? d.variants.map(String)
+              : sizes
+              ? sizes.map((s) => s.size)
+              : ['Standard'],
+            ...(sizes ? { sizes } : {}),
+            inStock,
             trending: Boolean(d.trending),
             image: String(d.image || ''),
             description: String(d.description || ''),
@@ -86,10 +125,21 @@ export function subscribePublicCatalog(callbacks: {
       snapshot.forEach((docSnap) => {
         const d = docSnap.data();
         if (d && typeof d.inStock === 'boolean') {
+          const price = typeof d.price === 'number' ? d.price : 999;
+          const mrp = typeof d.mrp === 'number' ? d.mrp : price;
+          const sizes = parseRawSizes(d.sizes, price, mrp, d.inStock);
           next[docSnap.id] = {
             inStock: d.inStock,
             ...(typeof d.price === 'number' ? { price: d.price } : {}),
             ...(typeof d.mrp === 'number' ? { mrp: d.mrp } : {}),
+            ...(typeof d.name === 'string' && d.name.trim() ? { name: d.name.trim() } : {}),
+            ...(typeof d.brand === 'string' && d.brand.trim() ? { brand: d.brand.trim() } : {}),
+            ...(typeof d.sectionSlug === 'string'
+              ? { sectionSlug: normalizeSectionSlug(d.sectionSlug) }
+              : {}),
+            ...(typeof d.image === 'string' && d.image.trim() ? { image: d.image.trim() } : {}),
+            ...(sizes ? { sizes } : {}),
+            ...(typeof d.deleted === 'boolean' ? { deleted: d.deleted } : {}),
           };
         }
       });
@@ -117,6 +167,18 @@ export function subscribePublicCatalog(callbacks: {
           typeof d.openingHours === 'string'
         ) {
           callbacks.onSiteSettings({
+            mallName:
+              typeof d.mallName === 'string' && d.mallName.trim()
+                ? d.mallName
+                : DEFAULT_SITE_SETTINGS.mallName,
+            tagline:
+              typeof d.tagline === 'string' && d.tagline.trim()
+                ? d.tagline
+                : DEFAULT_SITE_SETTINGS.tagline,
+            storeFloors:
+              Array.isArray(d.storeFloors) && d.storeFloors.length > 0
+                ? d.storeFloors.map((f: unknown) => String(f).trim()).filter(Boolean)
+                : [...DEFAULT_SITE_SETTINGS.storeFloors],
             heroHeadline: d.heroHeadline,
             announcementBanner: d.announcementBanner,
             openingHours: d.openingHours,
@@ -160,6 +222,7 @@ export async function publishCustomProductToFirestore(
         mrp: payload.mrp,
         unit: payload.unit,
         variants: payload.variants,
+        sizes: payload.sizes,
         inStock: payload.inStock,
         trending: payload.trending,
         deleted: false,
@@ -193,7 +256,10 @@ export async function deleteCustomProductFromFirestore(
   try {
     const existing = await getDoc(ref);
     if (!existing.exists()) return;
+    const d = existing.data();
+    const safeSection = normalizeSectionSlug(typeof d.sectionSlug === 'string' ? d.sectionSlug : undefined);
     await updateDoc(ref, {
+      sectionSlug: safeSection,
       deleted: true,
       managerPin: cleanPin,
       updatedAt: serverTimestamp(),
@@ -228,6 +294,12 @@ export async function publishProductOverrideToFirestore(
       };
       if (typeof payload.price === 'number') updatePatch.price = payload.price;
       if (typeof payload.mrp === 'number') updatePatch.mrp = payload.mrp;
+      if (typeof payload.name === 'string') updatePatch.name = payload.name;
+      if (typeof payload.brand === 'string') updatePatch.brand = payload.brand;
+      if (typeof payload.sectionSlug === 'string') updatePatch.sectionSlug = payload.sectionSlug;
+      if (typeof payload.image === 'string') updatePatch.image = payload.image;
+      if (Array.isArray(payload.sizes)) updatePatch.sizes = payload.sizes;
+      if (typeof payload.deleted === 'boolean') updatePatch.deleted = payload.deleted;
       await updateDoc(ref, updatePatch);
     } else {
       await setDoc(ref, {
@@ -253,6 +325,9 @@ export async function publishSiteSettingsToFirestore(
     const existing = await getDoc(ref);
     if (existing.exists()) {
       await updateDoc(ref, {
+        mallName: payload.mallName,
+        tagline: payload.tagline,
+        storeFloors: payload.storeFloors,
         heroHeadline: payload.heroHeadline,
         announcementBanner: payload.announcementBanner,
         openingHours: payload.openingHours,
@@ -291,7 +366,12 @@ export function subscribeLiveDeals(callbacks: {
             originalMrp: typeof d.originalMrp === 'number' ? d.originalMrp : d.offerPrice,
             discountPct: typeof d.discountPct === 'number' ? d.discountPct : 0,
             linkedProductId: String(d.linkedProductId || ''),
-            linkedSectionSlug: d.linkedSectionSlug || 'chocolate',
+            ...(typeof d.dealSize === 'string' && d.dealSize.trim()
+              ? { dealSize: d.dealSize.trim() }
+              : {}),
+            linkedSectionSlug: normalizeSectionSlug(
+              typeof d.linkedSectionSlug === 'string' ? d.linkedSectionSlug : undefined
+            ),
             badgeText: String(d.badgeText || 'HOT DEAL'),
             image: String(d.image || ''),
             promoVideoUrl: String(d.promoVideoUrl || ''),
@@ -332,6 +412,7 @@ export async function publishLiveDealToFirestore(
         originalMrp: payload.originalMrp,
         discountPct: payload.discountPct,
         linkedProductId: payload.linkedProductId,
+        dealSize: payload.dealSize ?? '',
         linkedSectionSlug: payload.linkedSectionSlug,
         badgeText: payload.badgeText,
         image: payload.image,
@@ -365,7 +446,12 @@ export async function deleteLiveDealFromFirestore(
   try {
     const existing = await getDoc(ref);
     if (!existing.exists()) return;
+    const d = existing.data();
+    const safeSection = normalizeSectionSlug(
+      typeof d.linkedSectionSlug === 'string' ? d.linkedSectionSlug : undefined
+    );
     await updateDoc(ref, {
+      linkedSectionSlug: safeSection,
       deleted: true,
       active: false,
       managerPin: cleanPin,
@@ -374,6 +460,283 @@ export async function deleteLiveDealFromFirestore(
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
+
+export function subscribeBookings(callbacks: {
+  onBookings: (bookings: BookingRecord[]) => void;
+  onConnected?: () => void;
+  onError?: (err: Error) => void;
+}): Unsubscribe {
+  const bookingsQuery = query(
+    collection(db, BOOKINGS_COL),
+    where('pickupCode', '>=', '0000'),
+    where('pickupCode', '<=', '9999')
+  );
+  return onSnapshot(
+    bookingsQuery,
+    (snapshot) => {
+      const records: BookingRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (!d || typeof d.pickupCode !== 'string' || d.pickupCode.length !== 4) return;
+        const rawItems = Array.isArray(d.items) ? d.items : [];
+        const items: BagItem[] = rawItems
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .map((item) => ({
+            productId: String(item.productId || 'item'),
+            slug: String(item.slug || 'item'),
+            name: String(item.name || 'Clothing Item'),
+            brand: String(item.brand || 'Shankar Mall'),
+            variant: String(item.variant || 'M'),
+            price: typeof item.price === 'number' ? item.price : 0,
+            mrp: typeof item.mrp === 'number' ? item.mrp : 0,
+            image: String(item.image || ''),
+            quantity: typeof item.quantity === 'number' ? item.quantity : 1,
+          }));
+        const createdAtIso =
+          d.createdAt && typeof d.createdAt.toDate === 'function'
+            ? (d.createdAt.toDate() as Date).toISOString()
+            : typeof d.createdAt === 'string'
+            ? d.createdAt
+            : new Date().toISOString();
+
+        const validStatus: OrderStatus =
+          d.status === 'Packing' || d.status === 'Ready' || d.status === 'Completed'
+            ? d.status
+            : 'Pending';
+
+        records.push({
+          id: String(d.id || `#SM-${d.pickupCode}`),
+          pickupCode: d.pickupCode,
+          kind: 'standard',
+          customerName: String(d.customerName || 'Guest'),
+          branch:
+            d.branch === 'Rangatand - Near Railway Station'
+              ? 'Rangatand - Near Railway Station'
+              : 'Hirapur - Hari Mandir Road',
+          pickupSlot:
+            d.pickupSlot === 'Today Evening 5-8 PM' || d.pickupSlot === 'Tomorrow Morning'
+              ? d.pickupSlot
+              : 'Within 2 Hours',
+          paymentMode: PAYMENT_MODE_LABEL,
+          items,
+          subtotal: typeof d.subtotal === 'number' ? d.subtotal : 0,
+          totalMrp: typeof d.totalMrp === 'number' ? d.totalMrp : 0,
+          savings: typeof d.savings === 'number' ? d.savings : 0,
+          status: validStatus,
+          createdAt: createdAtIso,
+        });
+      });
+      records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      callbacks.onBookings(records);
+      callbacks.onConnected?.();
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, BOOKINGS_COL);
+      } catch (wrapped) {
+        callbacks.onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+function compactFirestoreBookingItemImage(image: string): string {
+  if (!image) return '';
+  if (image.startsWith('data:') && image.length > 2048) return '';
+  return image.slice(0, 600);
+}
+
+export async function createBookingInFirestore(booking: StandardBooking): Promise<void> {
+  const docId = sanitizeDocumentId(booking.id.replace(/^#/, ''));
+  const path = `${BOOKINGS_COL}/${docId}`;
+  const ref = doc(db, BOOKINGS_COL, docId);
+  try {
+    await setDoc(ref, {
+      id: booking.id,
+      pickupCode: booking.pickupCode,
+      kind: 'standard',
+      customerName: booking.customerName.slice(0, 100),
+      branch: booking.branch,
+      pickupSlot: booking.pickupSlot,
+      paymentMode: PAYMENT_MODE_LABEL,
+      status: booking.status,
+      items: booking.items.slice(0, 50).map((i) => ({
+        productId: i.productId,
+        slug: i.slug,
+        name: i.name,
+        brand: i.brand,
+        variant: i.variant,
+        price: i.price,
+        mrp: i.mrp,
+        image: compactFirestoreBookingItemImage(i.image),
+        quantity: i.quantity,
+      })),
+      subtotal: booking.subtotal,
+      totalMrp: booking.totalMrp,
+      savings: booking.savings,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateBookingStatusInFirestore(
+  booking: BookingRecord,
+  nextStatus: OrderStatus,
+  staffOrManagerPin: string
+): Promise<void> {
+  const docId = sanitizeDocumentId(booking.id.replace(/^#/, ''));
+  const cleanPin = sanitizeManagerPin(staffOrManagerPin);
+  const path = `${BOOKINGS_COL}/${docId}`;
+  const ref = doc(db, BOOKINGS_COL, docId);
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      await updateDoc(ref, {
+        status: nextStatus,
+        managerPin: cleanPin,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      // Seeded demo orders may not yet exist in Firestore: create as Pending first if needed
+      await setDoc(ref, {
+        id: booking.id,
+        pickupCode: booking.pickupCode,
+        kind: 'standard',
+        customerName: booking.customerName.slice(0, 100),
+        branch: booking.branch,
+        pickupSlot: booking.pickupSlot,
+        paymentMode: PAYMENT_MODE_LABEL,
+        status: 'Pending',
+        items: booking.items.slice(0, 50).map((i) => ({
+          ...i,
+          image: compactFirestoreBookingItemImage(i.image),
+        })),
+        subtotal: booking.subtotal,
+        totalMrp: booking.totalMrp,
+        savings: booking.savings,
+        managerPin: cleanPin,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      if (nextStatus !== 'Pending') {
+        await updateDoc(ref, {
+          status: nextStatus,
+          managerPin: cleanPin,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function resetAndLoadClothingDemoCatalogInFirestore(params: {
+  seededProducts: Product[];
+  defaultSettings: SiteSettings;
+  managerPin: string;
+}): Promise<{ softDeletedCount: number; loadedCount: number }> {
+  const { seededProducts, defaultSettings, managerPin } = params;
+  const cleanPin = sanitizeManagerPin(managerPin);
+  const seededIds = new Set(seededProducts.map((p) => p.id));
+  let softDeletedCount = 0;
+
+  // 1. Soft-delete legacy docs in 'products' collection (if present)
+  try {
+    const legacySnap = await getDocs(collection(db, LEGACY_PRODUCTS_COL));
+    for (const d of legacySnap.docs) {
+      if (d.data()?.deleted === true) continue;
+      await updateDoc(doc(db, LEGACY_PRODUCTS_COL, d.id), {
+        deleted: true,
+        managerPin: cleanPin,
+        updatedAt: serverTimestamp(),
+      });
+      softDeletedCount += 1;
+    }
+  } catch {
+    // Ignore if collection does not exist
+  }
+
+  // 2. Soft-delete non-clothing / old docs in 'custom_products'
+  const customSnap = await getDocs(collection(db, CUSTOM_PRODUCTS_COL));
+  for (const d of customSnap.docs) {
+    if (!seededIds.has(d.id) && d.data()?.deleted !== true) {
+      const safeSection = normalizeSectionSlug(
+        typeof d.data()?.sectionSlug === 'string' ? d.data().sectionSlug : undefined
+      );
+      await updateDoc(doc(db, CUSTOM_PRODUCTS_COL, d.id), {
+        sectionSlug: safeSection,
+        deleted: true,
+        managerPin: cleanPin,
+        updatedAt: serverTimestamp(),
+      });
+      softDeletedCount += 1;
+    }
+  }
+
+  // 3. Clean up stale overrides not in the 20 seeded clothing items
+  const overrideSnap = await getDocs(collection(db, PRODUCT_OVERRIDES_COL));
+  for (const d of overrideSnap.docs) {
+    if (!seededIds.has(d.id) && d.data()?.deleted !== true) {
+      await updateDoc(doc(db, PRODUCT_OVERRIDES_COL, d.id), {
+        deleted: true,
+        inStock: false,
+        managerPin: cleanPin,
+        updatedAt: serverTimestamp(),
+      });
+      softDeletedCount += 1;
+    }
+  }
+
+  // 4. Deactivate & soft-delete old live_deals
+  const dealsSnap = await getDocs(collection(db, LIVE_DEALS_COL));
+  for (const d of dealsSnap.docs) {
+    if (d.data()?.deleted !== true) {
+      const safeSection = normalizeSectionSlug(
+        typeof d.data()?.linkedSectionSlug === 'string'
+          ? d.data().linkedSectionSlug
+          : undefined
+      );
+      await updateDoc(doc(db, LIVE_DEALS_COL, d.id), {
+        linkedSectionSlug: safeSection,
+        deleted: true,
+        active: false,
+        managerPin: cleanPin,
+        updatedAt: serverTimestamp(),
+      });
+      softDeletedCount += 1;
+    }
+  }
+
+  // 5. Populate all 20 clothing items cleanly into custom_products & reset product_overrides
+  for (const prod of seededProducts) {
+    await publishCustomProductToFirestore(prod, cleanPin);
+    await publishProductOverrideToFirestore(
+      prod.id,
+      {
+        inStock: prod.inStock,
+        price: prod.price,
+        mrp: prod.mrp,
+        name: prod.name,
+        brand: prod.brand,
+        sectionSlug: prod.sectionSlug,
+        image: prod.image,
+        sizes: prod.sizes,
+        deleted: false,
+      },
+      prod.inStock,
+      cleanPin
+    );
+  }
+
+  // 6. Reset storefront text/floors to clothing defaults
+  await publishSiteSettingsToFirestore(defaultSettings, cleanPin);
+
+  return { softDeletedCount, loadedCount: seededProducts.length };
 }
 
 export async function publishAllPendingToFirestore(params: {

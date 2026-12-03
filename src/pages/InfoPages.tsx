@@ -4,24 +4,38 @@ import { useStore } from '../context/StoreContext';
 import { AnimatedLink } from '../components/AnimatedLink';
 
 export function AboutPage() {
+  const { siteSettings } = useStore();
+
   return (
     <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6">
-      <p className="text-xs font-semibold text-[#1E3A8A]">Dhanbad&apos;s Curated Departmental Store</p>
+      <p className="text-xs font-semibold text-[#1E3A8A]">{siteSettings.tagline}</p>
       <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
-        About Shankar Mall
+        About {siteSettings.mallName}
       </h1>
       <p className="text-base text-slate-600 leading-relaxed">
-        Serving families across Hirapur, Bank More, Rangatand, and Saraidhela, Shankar Mall brings together eight thoughtfully organized sections—Chocolate, Women Dress, Men Dress, Decorations Things, Toys, Skin Care, Snacks &amp; Biscuits, and Grains.
+        Serving fashion shoppers across Hirapur, Bank More, Rangatand, and Saraidhela, {siteSettings.mallName} brings together six curated clothing wings—Men&apos;s Casual &amp; Formal, Women&apos;s Ethnic &amp; Sarees, Women&apos;s Western Wear, Denim &amp; Trousers, Kids&apos; Fashion, and Festive &amp; Winter Wear.
       </p>
       <p className="text-base text-slate-600 leading-relaxed">
-        With Click &amp; Collect, you never have to wait in weekend billing queues. Reserve items online or upload your monthly handwritten list, get a QR Booking Pass, and collect your packed bags from our dedicated Express Counter.
+        With Express Counter Pickup, you choose your exact clothing size online, receive a 4-digit Pickup Code instantly, and try or collect your outfits at our dedicated fitting &amp; billing lounge without waiting in weekend queues.
       </p>
-      <div className="pt-4">
+
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-2">
+        <p className="text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
+          Showroom Floors &amp; Wings
+        </p>
+        <ul className="space-y-1.5 text-sm text-slate-700">
+          {siteSettings.storeFloors.map((floor, idx) => (
+            <li key={`${idx}-${floor}`}>• {floor}</li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="pt-2">
         <AnimatedLink
           to="/category/all"
           className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#1E3A8A] text-white text-sm font-semibold"
         >
-          Browse All Sections
+          Browse All Clothing Sections
         </AnimatedLink>
       </div>
     </div>
@@ -34,7 +48,7 @@ export function ContactPage() {
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
       <div>
-        <p className="text-xs font-semibold text-[#1E3A8A]">Visit Our Dhanbad Counters</p>
+        <p className="text-xs font-semibold text-[#1E3A8A]">Visit Our Dhanbad Showrooms</p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 mt-1">
           Branches &amp; Contact
         </h1>
@@ -83,20 +97,20 @@ export function ContactPage() {
 
 const FAQ_ITEMS = [
   {
-    q: 'Do I need to create an account or pay online to reserve items?',
-    a: 'No. Shankar Mall Click & Collect requires zero login and zero advance payment. Just enter your name, 10-digit WhatsApp number, branch, and pickup slot, and pay by Cash, UPI, or Card at the Express Counter.',
+    q: 'Do I need a phone number, login, or advance payment to reserve clothes?',
+    a: 'No. Enter your name, pick your branch and arrival slot, and receive a unique 4-digit Pickup Code immediately. Pay via Cash, UPI, or Card only when you collect your outfits at the Express Counter.',
   },
   {
-    q: 'How does Snap & Send Shopping List work?',
-    a: 'Take a photo of your handwritten paper grocery list (or type items in our notepad) on the Snap List page. Our store staff packs your order and notifies you on WhatsApp with the final counter bill.',
+    q: 'How do I collect my order at the billing counter?',
+    a: 'Just show or tell your 4-digit Pickup Code at the Express Counter. Our staff already has your chosen sizes packed and ready for quick billing.',
   },
   {
-    q: 'How quickly will my order be ready?',
-    a: 'Bookings placed in the "Within 2 Hours" slot are prioritized immediately and typically ready within 60–90 minutes during store hours (9 AM – 9:30 PM).',
+    q: 'How quickly will my reserved outfits be ready?',
+    a: 'Bookings placed in the "Within 2 Hours" slot are prioritized immediately and typically ready within 45–90 minutes during store hours.',
   },
   {
-    q: 'Can I exchange apparel sizes at pickup?',
-    a: 'Yes. For Men Dress and Women Dress reservations, you can try or swap sizes right at the counter before completing payment.',
+    q: 'Can I try sizes or exchange fit at the counter before paying?',
+    a: 'Yes. You can check the fabric and try your reserved outfit at our fitting rooms or swap sizes right at the Express Counter prior to billing.',
   },
 ];
 
@@ -107,7 +121,7 @@ export function FaqPage() {
     idx === 2
       ? {
           ...item,
-          a: `Bookings placed in the "Within 2 Hours" slot are prioritized immediately and typically ready within 60–90 minutes during store hours (${siteSettings.openingHours}).`,
+          a: `Bookings placed in the "Within 2 Hours" slot are prioritized immediately and typically ready within 45–90 minutes during showroom hours (${siteSettings.openingHours}).`,
         }
       : item
   );
@@ -153,31 +167,33 @@ export function FaqPage() {
 }
 
 export function TermsPage() {
+  const { siteSettings } = useStore();
   return (
     <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-5">
-      <h1 className="font-display text-3xl font-bold text-slate-900">Terms of Store Pickup</h1>
+      <h1 className="font-display text-3xl font-bold text-slate-900">Terms of Express Pickup</h1>
       <p className="text-sm text-slate-600 leading-relaxed">
-        1. Reserved items and packed photo-list orders are held at your chosen Dhanbad Express Counter until the end of your selected pickup day.
+        1. Reserved clothing items are held under your 4-digit Pickup Code at your selected Dhanbad Express Counter until store closing ({siteSettings.openingHours}).
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
-        2. Prices shown online reflect current in-store Shankar Mall offers; exact billing is finalized upon barcode scan at the Express Counter via Cash, UPI, or Card.
+        2. Prices shown per garment size reflect live in-store {siteSettings.mallName} offers; billing is completed at the Express Counter via Cash, UPI, or Card.
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
-        3. Uncollected bookings automatically release stock back to store shelves after store closing at 9:30 PM without any penalty.
+        3. Uncollected reservations automatically release garments back to store racks after store closing without any fee.
       </p>
     </div>
   );
 }
 
 export function PrivacyPage() {
+  const { siteSettings } = useStore();
   return (
     <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-5">
       <h1 className="font-display text-3xl font-bold text-slate-900">Privacy Policy</h1>
       <p className="text-sm text-slate-600 leading-relaxed">
-        Shankar Mall collects only your full name, 10-digit WhatsApp mobile number, preferred Dhanbad branch, and pickup items or uploaded list photo strictly to pack and hand over your Click &amp; Collect order.
+        {siteSettings.mallName} uses a zero-login 4-digit Pickup Code system. Only your name, selected clothing sizes, branch, and pickup slot are saved so our counter staff can pack your garments cleanly.
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
-        We do not require passwords, store credit card details, or send unsolicited promotional messages.
+        Phone numbers are completely optional and never published to public order lists. We never store card numbers or require account passwords.
       </p>
     </div>
   );

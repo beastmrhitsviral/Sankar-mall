@@ -10,7 +10,7 @@ import { ProductCard } from '../components/ProductCard';
 type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
 export function SearchResultsPage() {
-  const { products } = useStore();
+  const { products, siteSettings } = useStore();
   const { animatedNavigate } = useMotionNav();
   const [searchParams] = useSearchParams();
   const queryParam = searchParams.get('q') || '';
@@ -50,15 +50,15 @@ export function SearchResultsPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-[#1E3A8A]">
-              Shankar Mall Search Results
+              {siteSettings.mallName} Fashion Search
             </p>
             <h1 className="font-display text-2xl sm:text-4xl font-bold text-slate-900">
               {queryParam.trim()
                 ? `Results for "${queryParam.trim()}"`
-                : 'All Store Products'}
+                : 'All Clothing & Styles'}
             </h1>
             <p className="text-sm text-slate-600">
-              {results.length} {results.length === 1 ? 'item' : 'items'} ready for Express Counter pickup
+              {results.length} {results.length === 1 ? 'outfit' : 'outfits'} ready for Express Counter pickup
             </p>
           </div>
 
@@ -79,7 +79,6 @@ export function SearchResultsPage() {
           </div>
         </div>
 
-        {/* Inline refine search bar */}
         <form onSubmit={handleRefineSearch} className="flex items-center gap-2 max-w-xl">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -105,10 +104,10 @@ export function SearchResultsPage() {
       {results.length === 0 ? (
         <div className="py-16 px-4 text-center border border-slate-200 rounded-2xl bg-slate-50 space-y-4">
           <p className="font-display text-xl font-bold text-slate-900">
-            No products found for &ldquo;{queryParam}&rdquo;
+            No outfits found for &ldquo;{queryParam}&rdquo;
           </p>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            Try a different keyword, browse all store sections, or upload your handwritten shopping list.
+            Try a different keyword or browse all 6 clothing wings.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <AnimatedLink
@@ -118,10 +117,10 @@ export function SearchResultsPage() {
               New Search
             </AnimatedLink>
             <AnimatedLink
-              to="/quick-list"
+              to="/category/all"
               className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-semibold"
             >
-              Snap &amp; Send List
+              Browse All Clothing
             </AnimatedLink>
           </div>
         </div>

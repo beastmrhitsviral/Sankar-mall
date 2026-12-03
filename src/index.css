@@ -11,7 +11,6 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    scroll-behavior: smooth;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
   }
@@ -40,56 +39,59 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Skip offscreen layout & paint work for smooth scrolling in long catalogs */
-.cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 340px;
-}
-
 @keyframes deal-shimmer-sweep {
   0% {
-    transform: translateX(-140%) skewX(-18deg);
+    transform: translate3d(-140%, 0, 0) skewX(-18deg);
   }
   55%, 100% {
-    transform: translateX(280%) skewX(-18deg);
+    transform: translate3d(280%, 0, 0) skewX(-18deg);
   }
 }
 
 .deal-shimmer-layer {
   animation: deal-shimmer-sweep 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .deal-btn-shimmer {
   animation: deal-shimmer-sweep 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   animation-delay: 0.9s;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 @keyframes gold-badge-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    opacity: 0.94;
   }
   50% {
-    box-shadow: 0 0 12px 3px rgba(245, 158, 11, 0.35);
+    transform: translate3d(0, 0, 0) scale3d(1.035, 1.035, 1);
+    opacity: 1;
   }
 }
 
 .deal-badge-glow {
   animation: gold-badge-pulse 2.4s ease-in-out infinite;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 @keyframes reserve-subtle-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.32);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0);
+    transform: translate3d(0, 0, 0) scale3d(1.02, 1.02, 1);
   }
 }
 
 .reserve-deal-pulse {
   animation: reserve-subtle-pulse 2.4s ease-in-out infinite;
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

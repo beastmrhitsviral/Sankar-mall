@@ -16,6 +16,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { formatINR } from '../lib/bookingStore';
 import { SECTIONS } from '../lib/catalog';
+import { getProductSizes } from '../lib/catalogSync';
 import {
   computeDiscountPct,
   computeOriginalMrpFromDiscount,
@@ -58,7 +59,8 @@ export function LiveDealsManagerPanel() {
   const [originalMrp, setOriginalMrp] = useState('');
   const [discountPct, setDiscountPct] = useState('');
   const [linkedProductId, setLinkedProductId] = useState('');
-  const [linkedSectionSlug, setLinkedSectionSlug] = useState<SectionSlug>('chocolate');
+  const [dealSize, setDealSize] = useState('');
+  const [linkedSectionSlug, setLinkedSectionSlug] = useState<SectionSlug>('mens-casual-formal');
   const [badgeText, setBadgeText] = useState('HOT DEAL');
   const [uploadedImageDataUrl, setUploadedImageDataUrl] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
@@ -82,6 +84,11 @@ export function LiveDealsManagerPanel() {
     [linkedProductId, products]
   );
 
+  const selectedProductSizes = useMemo(
+    () => (selectedProduct ? getProductSizes(selectedProduct) : []),
+    [selectedProduct]
+  );
+
   const pickerProducts = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
     return products.filter((p) => {
@@ -102,7 +109,8 @@ export function LiveDealsManagerPanel() {
     setOriginalMrp('');
     setDiscountPct('');
     setLinkedProductId('');
-    setLinkedSectionSlug('chocolate');
+    setDealSize('');
+    setLinkedSectionSlug('mens-casual-formal');
     setBadgeText('HOT DEAL');
     setUploadedImageDataUrl('');
     setUploadedFileName('');
@@ -124,6 +132,7 @@ export function LiveDealsManagerPanel() {
     setOriginalMrp(String(deal.originalMrp));
     setDiscountPct(String(deal.discountPct));
     setLinkedProductId(deal.linkedProductId || '');
+    setDealSize(deal.dealSize || '');
     setLinkedSectionSlug(deal.linkedSectionSlug);
     setBadgeText(deal.badgeText || 'HOT DEAL');
     if (deal.image.startsWith('data:')) {
@@ -144,20 +153,26 @@ export function LiveDealsManagerPanel() {
   const handleSelectProduct = (product: Product | null) => {
     if (!product) {
       setLinkedProductId('');
+      setDealSize('');
       setFallbackDealImage('');
       setProductPickerOpen(false);
       return;
     }
 
     const prevLinkedName = selectedProduct?.name;
+    const pSizes = getProductSizes(product);
+    const firstSize = pSizes.find((s) => s.inStock) || pSizes[0];
     setLinkedProductId(product.id);
+    setDealSize(firstSize?.size || '');
     setLinkedSectionSlug(product.sectionSlug);
     if (!title.trim() || title.trim() === prevLinkedName) {
       setTitle(product.name);
     }
-    setOfferPrice(String(product.price));
-    setOriginalMrp(String(product.mrp));
-    const pct = computeDiscountPct(product.price, product.mrp);
+    const basePrice = firstSize?.price ?? product.price;
+    const baseMrp = firstSize?.mrp ?? product.mrp;
+    setOfferPrice(String(basePrice));
+    setOriginalMrp(String(baseMrp));
+    const pct = computeDiscountPct(basePrice, baseMrp);
     setDiscountPct(String(pct));
     if (pct > 0) {
       setBadgeText(`${pct}% OFF`);
@@ -238,6 +253,7 @@ export function LiveDealsManagerPanel() {
       originalMrp: cleanMrp,
       discountPct: computedPct,
       linkedProductId,
+      ...(dealSize ? { dealSize } : {}),
       linkedSectionSlug,
       badgeText: badgeText.trim() || (computedPct > 0 ? `${computedPct}% OFF` : 'HOT DEAL'),
       image: resolvedImage,
@@ -320,10 +336,10 @@ export function LiveDealsManagerPanel() {
             )}
           </div>
 
-          {/* Interactive Product Chooser */}
+          {/* Interactive Clothing Chooser */}
           <div className="space-y-1 sm:col-span-2 lg:col-span-2">
             <span className="block text-xs font-semibold text-slate-700">
-              Choose Store Product (Optional)
+              Choose Clothing Item (Optional)
             </span>
             <button
               type="button"
@@ -332,7 +348,7 @@ export function LiveDealsManagerPanel() {
                 setPickerSection('all');
                 setProductPickerOpen(true);
               }}
-              aria-label="Choose product for deal"
+              aria-label="Choose clothing product for deal"
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 hover:border-[#1E3A8A] bg-slate-50/70 hover:bg-blue-50/40 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
             >
               {selectedProduct ? (
@@ -358,21 +374,47 @@ export function LiveDealsManagerPanel() {
                   </span>
                   <span>
                     <span className="block text-xs sm:text-sm font-semibold text-slate-800">
-                      Tap to choose product from catalog
+                      Tap to choose outfit from catalog
                     </span>
                     <span className="block text-[11px] text-slate-500">
-                      Auto-fills name, price, MRP, and product image
+                      Auto-fills name, size price, MRP, and garment image
                     </span>
                   </span>
                 </span>
               )}
               <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
             </button>
+
+            {selectedProductSizes.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+                <span className="text-[11px] font-semibold text-slate-500 mr-1">Deal Size:</span>
+                {selectedProductSizes.map((sz) => (
+                  <button
+                    key={sz.size}
+                    type="button"
+                    onClick={() => {
+                      setDealSize(sz.size);
+                      setOfferPrice(String(sz.price));
+                      setOriginalMrp(String(sz.mrp));
+                      const pct = computeDiscountPct(sz.price, sz.mrp);
+                      setDiscountPct(String(pct));
+                    }}
+                    className={`px-2 py-0.5 rounded text-xs font-mono font-semibold border cursor-pointer ${
+                      dealSize === sz.size
+                        ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    {sz.size} ({formatINR(sz.price)})
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="space-y-1">
             <label htmlFor="deal-section" className="block text-xs font-semibold text-slate-700">
-              Category / Section
+              Clothing Section
             </label>
             <select
               id="deal-section"
@@ -398,7 +440,7 @@ export function LiveDealsManagerPanel() {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Fortune Chakki Fresh Atta 10kg Flash Pack"
+              placeholder="e.g., Royal Oxford Slim Cotton Shirt Weekend Flash"
               className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
             />
           </div>
@@ -413,7 +455,7 @@ export function LiveDealsManagerPanel() {
               required
               value={badgeText}
               onChange={(e) => setBadgeText(e.target.value)}
-              placeholder="e.g., 20% OFF or HOT DEAL"
+              placeholder="e.g., 30% OFF or HOT DEAL"
               className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-semibold outline-none focus:border-[#1E3A8A]"
             />
           </div>
@@ -429,7 +471,7 @@ export function LiveDealsManagerPanel() {
               required
               value={offerPrice}
               onChange={(e) => handleOfferPriceChange(e.target.value)}
-              placeholder="175"
+              placeholder="999"
               className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono outline-none focus:border-[#1E3A8A]"
             />
           </div>
@@ -444,7 +486,7 @@ export function LiveDealsManagerPanel() {
               min={1}
               value={originalMrp}
               onChange={(e) => handleMrpChange(e.target.value)}
-              placeholder="220"
+              placeholder="1599"
               className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono outline-none focus:border-[#1E3A8A]"
             />
           </div>
@@ -460,7 +502,7 @@ export function LiveDealsManagerPanel() {
               max={95}
               value={discountPct}
               onChange={(e) => handleDiscountPctChange(e.target.value)}
-              placeholder="20"
+              placeholder="35"
               className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono outline-none focus:border-[#1E3A8A]"
             />
           </div>
@@ -506,7 +548,7 @@ export function LiveDealsManagerPanel() {
                 type="url"
                 value={promoVideoUrl}
                 onChange={(e) => setPromoVideoUrl(e.target.value)}
-                placeholder="https://example.com/promo.mp4"
+                placeholder="https://example.com/lookbook.mp4"
                 className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
               />
             </div>
@@ -559,7 +601,7 @@ export function LiveDealsManagerPanel() {
             No Live Deals created yet
           </p>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Click &ldquo;+ Create Live Deal&rdquo; to launch a flash deal strip and split deal cards directly on the Shankar Mall homepage.
+            Click &ldquo;+ Create Live Deal&rdquo; to launch a flash fashion offer directly on the homepage.
           </p>
         </div>
       ) : (
@@ -597,6 +639,11 @@ export function LiveDealsManagerPanel() {
                       >
                         {liveNow ? 'Live Now' : expired ? 'Expired' : 'Paused'}
                       </span>
+                      {deal.dealSize && (
+                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-mono font-semibold">
+                          Size {deal.dealSize}
+                        </span>
+                      )}
                       {deal.promoVideoUrl && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-[#1E3A8A] text-[10px] font-semibold">
                           <Film className="w-3 h-3" />
@@ -686,7 +733,7 @@ export function LiveDealsManagerPanel() {
         </div>
       )}
 
-      {/* Product Chooser Modal */}
+      {/* Clothing Chooser Modal */}
       <AnimatePresence>
         {isProductPickerOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -702,7 +749,7 @@ export function LiveDealsManagerPanel() {
             <motion.div
               role="dialog"
               aria-modal="true"
-              aria-label="Choose Product for Live Deal"
+              aria-label="Choose Clothing Product for Live Deal"
               initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
@@ -712,10 +759,10 @@ export function LiveDealsManagerPanel() {
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display text-base sm:text-lg font-bold text-slate-900">
-                    Choose a Product for This Deal
+                    Choose an Outfit for This Deal
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Tap any item below to load its name, price, MRP, and photo automatically.
+                    Tap any garment below to load its name, size price, MRP, and photo.
                   </p>
                 </div>
                 <button
@@ -736,18 +783,18 @@ export function LiveDealsManagerPanel() {
                       type="text"
                       value={pickerSearch}
                       onChange={(e) => setPickerSearch(e.target.value)}
-                      placeholder="Search product name or brand..."
-                      aria-label="Search products to link"
+                      placeholder="Search outfit name or brand..."
+                      aria-label="Search clothing items to link"
                       className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-300 bg-white text-sm outline-none focus:border-[#1E3A8A]"
                     />
                   </div>
                   <select
-                    aria-label="Filter product chooser by section"
+                    aria-label="Filter clothing chooser by section"
                     value={pickerSection}
                     onChange={(e) => setPickerSection(e.target.value as 'all' | SectionSlug)}
                     className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm outline-none focus:border-[#1E3A8A]"
                   >
-                    <option value="all">All Sections</option>
+                    <option value="all">All 6 Sections</option>
                     {SECTIONS.map((s) => (
                       <option key={s.slug} value={s.slug}>
                         {s.name}
@@ -770,7 +817,7 @@ export function LiveDealsManagerPanel() {
               <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
                 {pickerProducts.length === 0 ? (
                   <div className="p-8 text-center text-xs text-slate-500">
-                    No matching products found.
+                    No matching outfits found.
                   </div>
                 ) : (
                   pickerProducts.map((product) => {
@@ -781,9 +828,7 @@ export function LiveDealsManagerPanel() {
                         type="button"
                         onClick={() => handleSelectProduct(product)}
                         className={`w-full p-3.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-blue-50/70'
-                            : 'hover:bg-slate-50'
+                          isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -797,7 +842,7 @@ export function LiveDealsManagerPanel() {
                               {product.name}
                             </p>
                             <p className="text-xs text-slate-500 truncate">
-                              {product.brand} · {product.unit} · {product.sectionSlug}
+                              {product.brand} · {product.variants.slice(0, 4).join(', ')}
                             </p>
                           </div>
                         </div>

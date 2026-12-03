@@ -1,18 +1,23 @@
 export type SectionSlug =
-  | 'chocolate'
-  | 'women-dress'
-  | 'men-dress'
-  | 'decorations-things'
-  | 'toys'
-  | 'skin-care'
-  | 'snacks-and-biscuits'
-  | 'grains';
+  | 'mens-casual-formal'
+  | 'womens-ethnic-sarees'
+  | 'womens-western'
+  | 'denim-trousers'
+  | 'kids-fashion'
+  | 'festive-winter';
 
 export interface Section {
   slug: SectionSlug;
   name: string;
   description: string;
   image: string;
+}
+
+export interface SizeOption {
+  size: string;
+  price: number;
+  mrp: number;
+  inStock: boolean;
 }
 
 export interface Product {
@@ -25,6 +30,7 @@ export interface Product {
   mrp: number;
   unit: string;
   variants: string[];
+  sizes?: SizeOption[];
   inStock: boolean;
   trending?: boolean;
   image: string;
@@ -57,6 +63,9 @@ export type PickupSlot =
 export type OrderStatus = 'Pending' | 'Packing' | 'Ready' | 'Completed';
 
 export interface SiteSettings {
+  mallName: string;
+  tagline: string;
+  storeFloors: string[];
   heroHeadline: string;
   announcementBanner: string;
   openingHours: string;
@@ -66,13 +75,20 @@ export interface ProductOverride {
   inStock?: boolean;
   price?: number;
   mrp?: number;
+  name?: string;
+  brand?: string;
+  sectionSlug?: SectionSlug;
+  image?: string;
+  sizes?: SizeOption[];
+  deleted?: boolean;
 }
 
 export interface StandardBooking {
   id: string;
+  pickupCode: string;
   kind: 'standard';
   customerName: string;
-  phone: string;
+  phone?: string;
   branch: BranchName;
   pickupSlot: PickupSlot;
   paymentMode: 'Pay at Express Counter (Cash / UPI / Card)';
@@ -84,23 +100,7 @@ export interface StandardBooking {
   createdAt: string;
 }
 
-export interface PhotoListRequest {
-  id: string;
-  kind: 'photo-list';
-  customerName: string;
-  phone: string;
-  branch: BranchName;
-  pickupSlot: PickupSlot;
-  paymentMode: 'Pay at Express Counter (Cash / UPI / Card)';
-  listText: string;
-  photoDataUrl?: string;
-  photoFileName?: string;
-  estimatedItemsCount?: number;
-  status: OrderStatus;
-  createdAt: string;
-}
-
-export type BookingRecord = StandardBooking | PhotoListRequest;
+export type BookingRecord = StandardBooking;
 
 export interface LiveDeal {
   id: string;
@@ -109,6 +109,7 @@ export interface LiveDeal {
   originalMrp: number;
   discountPct: number;
   linkedProductId: string;
+  dealSize?: string;
   linkedSectionSlug: SectionSlug;
   badgeText: string;
   image: string;
@@ -117,4 +118,3 @@ export interface LiveDeal {
   active: boolean;
   deleted?: boolean;
 }
-

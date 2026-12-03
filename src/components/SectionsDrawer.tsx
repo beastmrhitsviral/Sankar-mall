@@ -7,7 +7,7 @@ import { AnimatedLink } from './AnimatedLink';
 import { ResilientImage } from './ResilientImage';
 
 export function SectionsDrawer() {
-  const { isSectionsDrawerOpen, setSectionsDrawerOpen } = useStore();
+  const { isSectionsDrawerOpen, setSectionsDrawerOpen, siteSettings } = useStore();
   const [policyOpen, setPolicyOpen] = useState(false);
 
   const close = () => setSectionsDrawerOpen(false);
@@ -20,9 +20,9 @@ export function SectionsDrawer() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             onClick={close}
-            className="fixed inset-0 bg-slate-950/35 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/45 will-change-[opacity]"
             aria-hidden="true"
           />
 
@@ -30,16 +30,18 @@ export function SectionsDrawer() {
             initial={{ x: '-100%' }}
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
-            transition={{ type: 'spring', damping: 34, stiffness: 420, mass: 0.8 }}
-            aria-label="Shankar Mall Sections Directory"
-            className="relative w-full max-w-sm bg-white/88 backdrop-blur-xl h-full shadow-2xl border-r border-white/60 flex flex-col z-10 will-change-transform"
+            transition={{ type: 'spring', damping: 36, stiffness: 420, mass: 0.78 }}
+            aria-label="Clothing Sections Directory"
+            className="relative w-full max-w-sm bg-white/98 h-full shadow-2xl border-r border-slate-200 flex flex-col z-10 will-change-transform transform-gpu"
           >
             <div className="h-16 px-5 border-b border-slate-200/70 flex items-center justify-between shrink-0">
               <div>
                 <p className="font-display text-lg font-bold text-slate-900">
-                  Store Sections
+                  Clothing Sections
                 </p>
-                <p className="text-xs text-slate-600">Hirapur &amp; Rangatand, Dhanbad</p>
+                <p className="text-xs text-slate-600">
+                  {siteSettings.mallName} · Hirapur &amp; Rangatand
+                </p>
               </div>
               <button
                 type="button"
@@ -82,26 +84,18 @@ export function SectionsDrawer() {
                   onBeforeNavigate={close}
                   className="block w-full px-5 py-3 rounded-full bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-[#172E6E] transition-colors text-center"
                 >
-                  Search Products
-                </AnimatedLink>
-                <AnimatedLink
-                  to="/quick-list"
-                  onBeforeNavigate={close}
-                  className="block w-full px-5 py-3 rounded-full bg-amber-100/90 border border-amber-300/70 text-slate-900 text-sm font-semibold hover:bg-amber-200/80 transition-colors text-center"
-                >
-                  Snap &amp; Send Handwritten List
+                  Search Styles &amp; Sizes
                 </AnimatedLink>
                 <AnimatedLink
                   to="/track-order"
                   onBeforeNavigate={close}
-                  className="block w-full px-5 py-3 rounded-full bg-white/90 border border-slate-200/80 text-slate-900 text-sm font-medium hover:bg-white transition-colors text-center"
+                  className="block w-full px-5 py-3 rounded-full bg-amber-100/90 border border-amber-300/70 text-slate-900 text-sm font-semibold hover:bg-amber-200/80 transition-colors text-center"
                 >
-                  Track Express Booking Pass
+                  Track 4-Digit Pickup Code
                 </AnimatedLink>
               </div>
             </div>
 
-            {/* Discreet bottom accordion for corporate/policy & staff counter */}
             <div className="border-t border-slate-200/70 bg-white/75 p-4 shrink-0">
               <button
                 type="button"
@@ -123,7 +117,7 @@ export function SectionsDrawer() {
                   className="pt-3 grid grid-cols-2 gap-2 text-xs text-slate-600"
                 >
                   <AnimatedLink to="/about" onBeforeNavigate={close} className="hover:text-[#1E3A8A] py-1">
-                    About Shankar Mall
+                    About {siteSettings.mallName}
                   </AnimatedLink>
                   <AnimatedLink to="/contact" onBeforeNavigate={close} className="hover:text-[#1E3A8A] py-1">
                     Dhanbad Branches
