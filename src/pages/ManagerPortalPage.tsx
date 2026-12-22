@@ -3,10 +3,12 @@ import { motion } from 'motion/react';
 import {
   ArrowLeft,
   Check,
-  CheckCircle2,
   ClipboardList,
   Lock,
+  Mail,
+  MapPin,
   Package,
+  Phone,
   Plus,
   RotateCcw,
   Save,
@@ -20,13 +22,13 @@ import { useStore } from '../context/StoreContext';
 import { useMotionNav } from '../context/MotionNavContext';
 import {
   findBookingsByQuery,
-  formatINR,
-  getOrderStatusBadgeClass,
   getOrderStatusLabel,
 } from '../lib/bookingStore';
+import { computeIsLiveEmailEnabled } from '../lib/mallConfig';
 import { BookingRecord, OrderStatus } from '../lib/types';
 import { CloudPublishBanner } from '../components/CloudPublishBanner';
 import { LiveDealsManagerPanel } from '../components/LiveDealsManagerPanel';
+import { ManageOrderCard } from '../components/ManageOrderCard';
 import { ManageProductsPanel } from '../components/ManageProductsPanel';
 
 type PortalTab = 'inventory' | 'deals' | 'customizer' | 'reservations';
@@ -37,12 +39,15 @@ export function ManagerPortalPage() {
     liveDeals,
     bookings,
     siteSettings,
+    mallLiveConfig,
+    simulatedEmailLogs,
     isManagerUnlocked,
     setPinModalOpen,
     lockManager,
     updateSiteSettings,
     resetSiteDefaults,
     updateStatus,
+    removeOrder,
   } = useStore();
   const { animatedNavigate } = useMotionNav();
 
@@ -56,7 +61,11 @@ export function ManagerPortalPage() {
   const [heroHeadline, setHeroHeadline] = useState(siteSettings.heroHeadline);
   const [announcementBanner, setAnnouncementBanner] = useState(siteSettings.announcementBanner);
   const [openingHours, setOpeningHours] = useState(siteSettings.openingHours);
+  const [mallPhone, setMallPhone] = useState(siteSettings.mallPhone ?? '');
+  const [mallEmail, setMallEmail] = useState(siteSettings.mallEmail ?? '');
+  const [mallAddress, setMallAddress] = useState(siteSettings.mallAddress ?? '');
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [liveContactSaved, setLiveContactSaved] = useState(false);
 
   // Reservations Pickup Code search & status filter
   const [codeSearch, setCodeSearch] = useState('');
@@ -69,7 +78,21 @@ export function ManagerPortalPage() {
     setHeroHeadline(siteSettings.heroHeadline);
     setAnnouncementBanner(siteSettings.announcementBanner);
     setOpeningHours(siteSettings.openingHours);
+    setMallPhone(siteSettings.mallPhone ?? '');
+    setMallEmail(siteSettings.mallEmail ?? '');
+    setMallAddress(siteSettings.mallAddress ?? '');
   }, [siteSettings]);
+
+  const draftIsLiveEmailEnabled = useMemo(
+    () =>
+      computeIsLiveEmailEnabled({
+        mallName,
+        mallPhone,
+        mallEmail,
+        mallAddress,
+      }),
+    [mallAddress, mallEmail, mallName, mallPhone]
+  );
 
   const inStockCount = useMemo(
     () => products.filter((p) => p.inStock).length,
@@ -136,10 +159,30 @@ export function ManagerPortalPage() {
       heroHeadline,
       announcementBanner,
       openingHours,
+      mallPhone,
+      mallEmail,
+      mallAddress,
     });
     setStoreFloors(saved.storeFloors);
     setSettingsSaved(true);
     window.setTimeout(() => setSettingsSaved(false), 2200);
+  };
+
+  const handleSaveLiveContact = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateSiteSettings({
+      mallName,
+      tagline,
+      storeFloors,
+      heroHeadline,
+      announcementBanner,
+      openingHours,
+      mallPhone,
+      mallEmail,
+      mallAddress,
+    });
+    setLiveContactSaved(true);
+    window.setTimeout(() => setLiveContactSaved(false), 2400);
   };
 
   const handleResetSettings = () => {
@@ -150,6 +193,9 @@ export function ManagerPortalPage() {
     setHeroHeadline(defaults.heroHeadline);
     setAnnouncementBanner(defaults.announcementBanner);
     setOpeningHours(defaults.openingHours);
+    setMallPhone(defaults.mallPhone ?? '');
+    setMallEmail(defaults.mallEmail ?? '');
+    setMallAddress(defaults.mallAddress ?? '');
     setSettingsSaved(true);
     window.setTimeout(() => setSettingsSaved(false), 2200);
   };
@@ -436,6 +482,178 @@ export function ManagerPortalPage() {
                 </motion.button>
               </div>
             </form>
+
+            {/* MALL LIVE CONTACT SETTINGS — Persistent Gate between Sample Mode and Live Gmail SMTP Mode */}
+            <div
+              data-testid="mall-live-contact-settings"
+              className="pt-6 border-t border-slate-200 space-y-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-[#1E3A8A]" />
+                    <span>Mall Live Contact Settings</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Stored in Firebase with local fallback. Filling all four real non-placeholder fields automatically activates live pickup emails.
+                  </p>
+                </div>
+
+                <span
+                  data-testid="live-email-gate-status"
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 border ${
+                    draftIsLiveEmailEnabled
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-amber-50 text-amber-900 border-amber-200'
+                  }`}
+                >
+                  {draftIsLiveEmailEnabled
+                    ? 'Live Email Mode: Active'
+                    : 'Sample / Simulated Mode'}
+                </span>
+              </div>
+
+              <form onSubmit={handleSaveLiveContact} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="live-mall-name" className="block text-xs font-semibold text-slate-700">
+                      Real Mall Name
+                    </label>
+                    <input
+                      id="live-mall-name"
+                      type="text"
+                      value={mallName}
+                      onChange={(e) => setMallName(e.target.value)}
+                      placeholder="Official mall display name"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="live-mall-phone" className="block text-xs font-semibold text-slate-700">
+                      Real Mall Phone / WhatsApp
+                    </label>
+                    <div className="relative">
+                      <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="live-mall-phone"
+                        type="tel"
+                        value={mallPhone}
+                        onChange={(e) => setMallPhone(e.target.value)}
+                        placeholder="+91 XXXXX XXXXX"
+                        className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-300 text-sm font-mono outline-none focus:border-[#1E3A8A]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="live-mall-email" className="block text-xs font-semibold text-slate-700">
+                    Real Mall Gmail Address (Sender / Reply-To)
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="live-mall-email"
+                      type="email"
+                      value={mallEmail}
+                      onChange={(e) => setMallEmail(e.target.value)}
+                      placeholder="store@gmail.com"
+                      className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="live-mall-address" className="block text-xs font-semibold text-slate-700">
+                    Real Mall Pickup Address
+                  </label>
+                  <div className="relative">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                    <textarea
+                      id="live-mall-address"
+                      rows={2}
+                      value={mallAddress}
+                      onChange={(e) => setMallAddress(e.target.value)}
+                      placeholder="Full street address, landmark, city, and PIN code"
+                      className="w-full pl-8 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1E3A8A] resize-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600 space-y-1">
+                  <p>
+                    <span className="font-semibold text-slate-900">isLiveEmailEnabled:</span>{' '}
+                    <span className="font-mono font-bold text-[#1E3A8A]">
+                      {String(draftIsLiveEmailEnabled)}
+                    </span>{' '}
+                    (saved: <span className="font-mono">{String(mallLiveConfig.isLiveEmailEnabled)}</span>)
+                  </p>
+                  <p>
+                    {draftIsLiveEmailEnabled
+                      ? 'All real mall fields are valid. Saving switches packed/ready orders to send via /api/send-order-ready-email (configure GMAIL_USER and GMAIL_APP_PASSWORD in server Secrets).'
+                      : 'Sample mode stays active while any real mall contact field is blank or still uses a placeholder value.'}
+                  </p>
+                </div>
+
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.94 }}
+                  data-testid="save-live-contact-btn"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                >
+                  {liveContactSaved ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-400" />
+                      <span>Mall Live Contact Settings Saved</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4" />
+                      <span>Save Mall Live Contact Settings</span>
+                    </>
+                  )}
+                </motion.button>
+              </form>
+
+              {simulatedEmailLogs.length > 0 && (
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <p className="text-xs font-bold text-slate-800">
+                    Recent Notification Queue ({simulatedEmailLogs.length})
+                  </p>
+                  <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {simulatedEmailLogs.slice(0, 8).map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] space-y-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-900 truncate">
+                            {entry.orderId} · {entry.to}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                              entry.mode === 'live_sent'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : entry.mode === 'live_failed'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-900'
+                            }`}
+                          >
+                            {entry.mode === 'live_sent'
+                              ? 'Sent'
+                              : entry.mode === 'live_failed'
+                              ? 'Pending SMTP'
+                              : 'Simulated'}
+                          </span>
+                        </div>
+                        <p className="text-slate-600 truncate">{entry.subject}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           </section>
         )}
 
@@ -475,99 +693,23 @@ export function ManagerPortalPage() {
 
             {filteredBookings.length === 0 ? (
               <div className="p-12 text-center bg-white border border-slate-200 rounded-2xl text-sm text-slate-500">
-                No reservations match your Pickup Code or status filter.
+                No real customer orders match your Pickup Code or status filter.
               </div>
             ) : (
-              filteredBookings.map((booking: BookingRecord) => {
-                const isCompleted = booking.status === 'Completed';
-                const isReady = booking.status === 'Ready';
-
-                return (
-                  <article
+              <div
+                data-testid="manage-orders-grid"
+                className="grid grid-cols-2 gap-2.5 sm:gap-4"
+              >
+                {filteredBookings.map((booking: BookingRecord) => (
+                  <ManageOrderCard
                     key={booking.id}
-                    className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="text-base sm:text-lg font-bold text-slate-900">
-                            {booking.customerName}
-                          </span>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${getOrderStatusBadgeClass(
-                              booking.status
-                            )}`}
-                          >
-                            {getOrderStatusLabel(booking.status)}
-                          </span>
-                        </div>
-
-                        <p className="text-xs text-slate-600">
-                          {booking.branch} · Slot:{' '}
-                          <span className="font-semibold text-slate-900">{booking.pickupSlot}</span>
-                          {booking.pickupCode ? (
-                            <span className="text-slate-500"> · Code {booking.pickupCode}</span>
-                          ) : null}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {!isCompleted && !isReady && (
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.93 }}
-                            onClick={() => updateStatus(booking.id, 'Ready')}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-                          >
-                            <Package className="w-3.5 h-3.5" />
-                            <span>Mark Packed</span>
-                          </motion.button>
-                        )}
-
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.93 }}
-                          disabled={isCompleted}
-                          onClick={() => updateStatus(booking.id, 'Completed')}
-                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                            isCompleted
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
-                              : 'bg-[#1E3A8A] hover:bg-[#172E6E] text-white cursor-pointer'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>
-                            {isCompleted ? 'Order Completed' : 'Mark Completed'}
-                          </span>
-                        </motion.button>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
-                      <ul className="text-xs text-slate-700 space-y-1">
-                        {booking.items.map((item) => (
-                          <li key={`${item.productId}-${item.variant}`}>
-                            • {item.name} —{' '}
-                            <span className="font-mono font-bold text-[#1E3A8A]">
-                              Size {item.variant}
-                            </span>{' '}
-                            × {item.quantity} ({formatINR(item.price)} each) ={' '}
-                            <span className="font-mono font-semibold tabular-nums">
-                              {formatINR(item.price * item.quantity)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="text-right">
-                        <p className="text-[11px] text-slate-500">Total Counter Payable</p>
-                        <p className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-                          {formatINR(booking.subtotal)}
-                        </p>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })
+                    booking={booking}
+                    products={products}
+                    onUpdateStatus={updateStatus}
+                    onRemoveOrder={removeOrder}
+                  />
+                ))}
+              </div>
             )}
           </section>
         )}

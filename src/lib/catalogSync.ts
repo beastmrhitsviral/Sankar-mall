@@ -1,4 +1,5 @@
 import { DEFAULT_SITE_SETTINGS } from './bookingStore';
+import { computeIsLiveEmailEnabled } from './mallConfig';
 import {
   Product,
   ProductOverride,
@@ -52,6 +53,11 @@ export const BLUEPRINT_LIMITS = {
   heroHeadlineMaxLength: 180,
   announcementMaxLength: 180,
   openingHoursMaxLength: 80,
+  mallPhoneMaxLength: 40,
+  mallEmailMaxLength: 160,
+  mallAddressMaxLength: 320,
+  customerEmailMaxLength: 160,
+  notificationNoteMaxLength: 240,
   managerPinMinLength: 4,
   managerPinMaxLength: 16,
   managerPinPattern: /^[0-9]+$/,
@@ -464,12 +470,19 @@ export function sanitizeSiteSettingsPayload(
         .slice(0, BLUEPRINT_LIMITS.storeFloorsMaxItems)
     : [];
 
+  const mallName = clampString(
+    settings.mallName,
+    DEFAULT_SITE_SETTINGS.mallName,
+    BLUEPRINT_LIMITS.mallNameMaxLength
+  );
+  const mallPhone = (settings.mallPhone ?? '').trim().slice(0, BLUEPRINT_LIMITS.mallPhoneMaxLength);
+  const mallEmail = (settings.mallEmail ?? '').trim().slice(0, BLUEPRINT_LIMITS.mallEmailMaxLength);
+  const mallAddress = (settings.mallAddress ?? '')
+    .trim()
+    .slice(0, BLUEPRINT_LIMITS.mallAddressMaxLength);
+
   return {
-    mallName: clampString(
-      settings.mallName,
-      DEFAULT_SITE_SETTINGS.mallName,
-      BLUEPRINT_LIMITS.mallNameMaxLength
-    ),
+    mallName,
     tagline: clampString(
       settings.tagline,
       DEFAULT_SITE_SETTINGS.tagline,
@@ -492,6 +505,15 @@ export function sanitizeSiteSettingsPayload(
       DEFAULT_SITE_SETTINGS.openingHours,
       BLUEPRINT_LIMITS.openingHoursMaxLength
     ),
+    mallPhone,
+    mallEmail,
+    mallAddress,
+    isLiveEmailEnabled: computeIsLiveEmailEnabled({
+      mallName,
+      mallPhone,
+      mallEmail,
+      mallAddress,
+    }),
     managerPin: sanitizeManagerPin(managerPin),
   };
 }

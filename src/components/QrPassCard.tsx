@@ -6,6 +6,7 @@ import {
   Copy,
   CreditCard,
   ExternalLink,
+  Mail,
   MapPin,
 } from 'lucide-react';
 import { generateQrMatrix } from '../lib/qr';
@@ -125,6 +126,12 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
 
           <div className="space-y-2 text-sm text-slate-700 w-full">
             <p className="font-semibold text-slate-900 text-base">{booking.customerName}</p>
+            {booking.customerEmail && (
+              <p className="text-xs text-slate-600 flex items-center gap-1.5 break-all">
+                <Mail className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                <span>{booking.customerEmail}</span>
+              </p>
+            )}
             {booking.phone && (
               <p className="font-mono text-xs text-slate-500 tabular-nums">+91 {booking.phone}</p>
             )}

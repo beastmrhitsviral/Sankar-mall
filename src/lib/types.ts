@@ -72,6 +72,10 @@ export interface SiteSettings {
   heroHeadline: string;
   announcementBanner: string;
   openingHours: string;
+  mallPhone?: string;
+  mallEmail?: string;
+  mallAddress?: string;
+  isLiveEmailEnabled?: boolean;
 }
 
 export interface ProductOverride {
@@ -91,6 +95,7 @@ export interface StandardBooking {
   pickupCode: string;
   kind: 'standard';
   customerName: string;
+  customerEmail?: string;
   phone?: string;
   branch: BranchName;
   pickupSlot: PickupSlot;
@@ -100,6 +105,10 @@ export interface StandardBooking {
   totalMrp: number;
   savings: number;
   status: OrderStatus;
+  emailNotificationStatus?: 'none' | 'simulated_queued' | 'live_sent' | 'live_failed';
+  emailNotificationNote?: string;
+  emailNotificationUpdatedAt?: string;
+  deleted?: boolean;
   createdAt: string;
 }
 

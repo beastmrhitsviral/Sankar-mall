@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useScroll, useSpring, useTransform } from 'motion/react';
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
 import { ArrowRight, Clock, Flame, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { HERO_IMAGE, SECTIONS } from '../lib/catalog';
@@ -14,8 +14,12 @@ import { LiveDealsSection, LiveDealsTopBar } from '../components/LiveDealsSectio
 import { ProductCard } from '../components/ProductCard';
 import { ResilientImage } from '../components/ResilientImage';
 
+const HERO_WOMAN_IMAGE = '/assets/images/hero_trendy_woman.webp';
+const HERO_MAN_IMAGE = '/assets/images/hero_trendy_man.webp';
+
 export function HomePage() {
   const { products, siteSettings, liveDeals } = useStore();
+  const prefersReducedMotion = useReducedMotion();
   const { scrollY } = useScroll();
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -29,6 +33,8 @@ export function HomePage() {
 
   useEffect(() => {
     warmHeroImage(HERO_IMAGE);
+    warmHeroImage(HERO_WOMAN_IMAGE);
+    warmHeroImage(HERO_MAN_IMAGE);
   }, []);
 
   useEffect(() => {
@@ -121,10 +127,10 @@ export function HomePage() {
     <div className="pb-24 md:pb-16">
       {/* 1. Hero Banner — Full-bleed with smooth bottom fade on mobile; unstretched natural banner on PC */}
       <div className="md:max-w-[1280px] md:mx-auto md:px-6 md:pt-3">
-        <section className="relative isolate overflow-hidden bg-white md:bg-slate-900 md:rounded-3xl md:shadow-sm text-white md:w-full md:h-[500px] lg:h-[560px] md:flex md:flex-col md:justify-center">
+        <section className="relative isolate overflow-hidden bg-white md:bg-slate-900 md:rounded-3xl md:shadow-sm text-white w-full min-h-[540px] sm:min-h-[620px] flex flex-col justify-center">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 bottom-3 md:inset-0 overflow-hidden bg-gradient-to-br from-[#0f172a] via-[#1E3A8A]/90 to-[#0b1120]"
+            className="pointer-events-none absolute inset-0 overflow-hidden bg-gradient-to-br from-[#0f172a] via-[#1E3A8A]/90 to-[#0b1120]"
           >
             <motion.div
               style={{ y: heroY, scale: heroScale }}
@@ -146,26 +152,98 @@ export function HomePage() {
             </motion.div>
           </div>
 
-          {/* Mobile-only smooth eased fade to solid white */}
+          {/* Left border: Stylish trendy woman grounded flush to the bottom edge */}
+          <motion.div
+            aria-hidden="true"
+            data-testid="hero-person-left"
+            initial={prefersReducedMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: -28, y: 12 }}
+            animate={{ opacity: 1, x: 0, y: 0 }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.75, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="pointer-events-none select-none absolute left-0 sm:left-4 md:left-10 bottom-0 z-10 origin-bottom"
+          >
+            <motion.img
+              src={HERO_WOMAN_IMAGE}
+              alt=""
+              loading="eager"
+              decoding="sync"
+              draggable={false}
+              animate={
+                prefersReducedMotion
+                  ? { scaleY: 1 }
+                  : { scaleY: [1, 1.015, 1] }
+              }
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : {
+                      duration: 4.5,
+                      delay: 0.75,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    }
+              }
+              className="block h-[190px] sm:h-[290px] md:h-[360px] w-auto object-contain object-bottom origin-bottom will-change-transform transform-gpu brightness-[0.92] contrast-[1.04] drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
+            />
+          </motion.div>
+
+          {/* Right border: Fancy trendy man grounded flush to the bottom edge */}
+          <motion.div
+            aria-hidden="true"
+            data-testid="hero-person-right"
+            initial={prefersReducedMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: 28, y: 12 }}
+            animate={{ opacity: 1, x: 0, y: 0 }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="pointer-events-none select-none absolute right-0 sm:right-4 md:right-10 bottom-0 z-10 origin-bottom"
+          >
+            <motion.img
+              src={HERO_MAN_IMAGE}
+              alt=""
+              loading="eager"
+              decoding="sync"
+              draggable={false}
+              animate={
+                prefersReducedMotion
+                  ? { scaleY: 1 }
+                  : { scaleY: [1, 1.015, 1] }
+              }
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : {
+                      duration: 4.5,
+                      delay: 0.85,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    }
+              }
+              className="block h-[195px] sm:h-[300px] md:h-[370px] w-auto object-contain object-bottom origin-bottom will-change-transform transform-gpu brightness-[0.92] contrast-[1.04] drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
+            />
+          </motion.div>
+
+          {/* Smooth bottom gradient fade blending cutouts into the white section below */}
           <div
             aria-hidden="true"
-            className="md:hidden pointer-events-none absolute inset-x-0 bottom-2 h-[76px] sm:h-[100px] z-[2] bg-[linear-gradient(to_bottom,rgba(255,255,255,0)_0%,rgba(255,255,255,0.04)_16%,rgba(255,255,255,0.18)_34%,rgba(255,255,255,0.48)_54%,rgba(255,255,255,0.82)_74%,rgba(255,255,255,0.97)_84%,#ffffff_88%,#ffffff_100%)]"
-          />
-          <div
-            aria-hidden="true"
-            className="md:hidden pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-white z-[2]"
+            className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white via-white/75 to-transparent z-[15] pointer-events-none"
           />
 
           {/* Top-only LIVE DEALS bar when live deals are active */}
-          <LiveDealsTopBar onSelectBar={scrollToFlashDeals} className="pt-3 sm:pt-4 md:absolute md:inset-x-0 md:top-0 md:pt-5" />
+          <LiveDealsTopBar onSelectBar={scrollToFlashDeals} className="pt-3 sm:pt-4 md:absolute md:inset-x-0 md:top-0 md:pt-5 z-20" />
 
           <motion.div
             style={{ y: heroContentY }}
-            className={`relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 will-change-transform ${
-              hasActiveDeals ? 'pt-6 sm:pt-10 md:pt-16' : 'pt-12 sm:pt-20 md:py-16'
-            } pb-16 sm:pb-24 md:pb-16`}
+            className={`relative z-20 max-w-[1280px] mx-auto px-4 text-center pb-16 sm:pb-12 will-change-transform ${
+              hasActiveDeals ? 'pt-6 sm:pt-10 md:pt-12' : 'pt-10 sm:pt-14 md:pt-12'
+            }`}
           >
-            <div className="max-w-4xl mx-auto text-center flex flex-col items-center space-y-4 sm:space-y-5">
+            <div className="max-w-4xl md:max-w-2xl lg:max-w-4xl mx-auto text-center flex flex-col items-center space-y-4 sm:space-y-5 -mt-12 sm:-mt-28 lg:mt-0">
               <p className="text-xs sm:text-sm font-semibold text-amber-300 tracking-wide">
                 {siteSettings.announcementBanner}
               </p>

@@ -12,6 +12,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { DEFAULT_SITE_SETTINGS, PAYMENT_MODE_LABEL } from './bookingStore';
+import { computeIsLiveEmailEnabled } from './mallConfig';
 import {
   PendingPublishState,
   normalizeSectionSlug,
@@ -166,11 +167,18 @@ export function subscribePublicCatalog(callbacks: {
           typeof d.announcementBanner === 'string' &&
           typeof d.openingHours === 'string'
         ) {
+          const mallName =
+            typeof d.mallName === 'string' && d.mallName.trim()
+              ? d.mallName
+              : DEFAULT_SITE_SETTINGS.mallName;
+          const mallPhone = typeof d.mallPhone === 'string' ? d.mallPhone.trim() : '';
+          const mallEmail =
+            typeof d.mallEmail === 'string' && d.mallEmail.trim()
+              ? d.mallEmail.trim()
+              : DEFAULT_SITE_SETTINGS.mallEmail || '';
+          const mallAddress = typeof d.mallAddress === 'string' ? d.mallAddress.trim() : '';
           callbacks.onSiteSettings({
-            mallName:
-              typeof d.mallName === 'string' && d.mallName.trim()
-                ? d.mallName
-                : DEFAULT_SITE_SETTINGS.mallName,
+            mallName,
             tagline:
               typeof d.tagline === 'string' && d.tagline.trim()
                 ? d.tagline
@@ -182,6 +190,15 @@ export function subscribePublicCatalog(callbacks: {
             heroHeadline: d.heroHeadline,
             announcementBanner: d.announcementBanner,
             openingHours: d.openingHours,
+            mallPhone,
+            mallEmail,
+            mallAddress,
+            isLiveEmailEnabled: computeIsLiveEmailEnabled({
+              mallName,
+              mallPhone,
+              mallEmail,
+              mallAddress,
+            }),
           });
         }
       }
@@ -331,6 +348,10 @@ export async function publishSiteSettingsToFirestore(
         heroHeadline: payload.heroHeadline,
         announcementBanner: payload.announcementBanner,
         openingHours: payload.openingHours,
+        mallPhone: payload.mallPhone ?? '',
+        mallEmail: payload.mallEmail ?? '',
+        mallAddress: payload.mallAddress ?? '',
+        isLiveEmailEnabled: Boolean(payload.isLiveEmailEnabled),
         managerPin: payload.managerPin,
         updatedAt: serverTimestamp(),
       });
@@ -478,7 +499,7 @@ export function subscribeBookings(callbacks: {
       const records: BookingRecord[] = [];
       snapshot.forEach((docSnap) => {
         const d = docSnap.data();
-        if (!d || typeof d.pickupCode !== 'string' || d.pickupCode.length !== 4) return;
+        if (!d || d.deleted === true || typeof d.pickupCode !== 'string' || d.pickupCode.length !== 4) return;
         const rawItems = Array.isArray(d.items) ? d.items : [];
         const items: BagItem[] = rawItems
           .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
@@ -505,11 +526,21 @@ export function subscribeBookings(callbacks: {
             ? d.status
             : 'Pending';
 
+        const emailStatus =
+          d.emailNotificationStatus === 'simulated_queued' ||
+          d.emailNotificationStatus === 'live_sent' ||
+          d.emailNotificationStatus === 'live_failed'
+            ? d.emailNotificationStatus
+            : 'none';
+
         records.push({
           id: String(d.id || `#SM-${d.pickupCode}`),
           pickupCode: d.pickupCode,
           kind: 'standard',
           customerName: String(d.customerName || 'Guest'),
+          ...(typeof d.customerEmail === 'string' && d.customerEmail.trim()
+            ? { customerEmail: d.customerEmail.trim() }
+            : {}),
           branch:
             d.branch === 'Rangatand - Near Railway Station'
               ? 'Rangatand - Near Railway Station'
@@ -524,6 +555,14 @@ export function subscribeBookings(callbacks: {
           totalMrp: typeof d.totalMrp === 'number' ? d.totalMrp : 0,
           savings: typeof d.savings === 'number' ? d.savings : 0,
           status: validStatus,
+          emailNotificationStatus: emailStatus,
+          ...(typeof d.emailNotificationNote === 'string' && d.emailNotificationNote.trim()
+            ? { emailNotificationNote: d.emailNotificationNote.trim() }
+            : {}),
+          ...(typeof d.emailNotificationUpdatedAt === 'string' &&
+          d.emailNotificationUpdatedAt.trim()
+            ? { emailNotificationUpdatedAt: d.emailNotificationUpdatedAt.trim() }
+            : {}),
           createdAt: createdAtIso,
         });
       });
@@ -557,10 +596,12 @@ export async function createBookingInFirestore(booking: StandardBooking): Promis
       pickupCode: booking.pickupCode,
       kind: 'standard',
       customerName: booking.customerName.slice(0, 100),
+      ...(booking.customerEmail ? { customerEmail: booking.customerEmail.slice(0, 160) } : {}),
       branch: booking.branch,
       pickupSlot: booking.pickupSlot,
       paymentMode: PAYMENT_MODE_LABEL,
       status: booking.status,
+      emailNotificationStatus: booking.emailNotificationStatus ?? 'none',
       items: booking.items.slice(0, 50).map((i) => ({
         productId: i.productId,
         slug: i.slug,
@@ -607,10 +648,12 @@ export async function updateBookingStatusInFirestore(
         pickupCode: booking.pickupCode,
         kind: 'standard',
         customerName: booking.customerName.slice(0, 100),
+        ...(booking.customerEmail ? { customerEmail: booking.customerEmail.slice(0, 160) } : {}),
         branch: booking.branch,
         pickupSlot: booking.pickupSlot,
         paymentMode: PAYMENT_MODE_LABEL,
         status: 'Pending',
+        emailNotificationStatus: booking.emailNotificationStatus ?? 'none',
         items: booking.items.slice(0, 50).map((i) => ({
           ...i,
           image: compactFirestoreBookingItemImage(i.image),
@@ -632,6 +675,57 @@ export async function updateBookingStatusInFirestore(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateBookingNotificationInFirestore(
+  booking: BookingRecord,
+  patch: {
+    emailNotificationStatus: 'none' | 'simulated_queued' | 'live_sent' | 'live_failed';
+    emailNotificationNote?: string;
+    emailNotificationUpdatedAt?: string;
+  },
+  staffOrManagerPin: string
+): Promise<void> {
+  const docId = sanitizeDocumentId(booking.id.replace(/^#/, ''));
+  const cleanPin = sanitizeManagerPin(staffOrManagerPin);
+  const path = `${BOOKINGS_COL}/${docId}`;
+  const ref = doc(db, BOOKINGS_COL, docId);
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) return;
+    await updateDoc(ref, {
+      emailNotificationStatus: patch.emailNotificationStatus,
+      emailNotificationNote: (patch.emailNotificationNote || '').slice(0, 240),
+      emailNotificationUpdatedAt: (
+        patch.emailNotificationUpdatedAt || new Date().toISOString()
+      ).slice(0, 64),
+      managerPin: cleanPin,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function softDeleteBookingInFirestore(
+  booking: BookingRecord,
+  managerPin: string
+): Promise<void> {
+  const docId = sanitizeDocumentId(booking.id.replace(/^#/, ''));
+  const cleanPin = sanitizeManagerPin(managerPin);
+  const path = `${BOOKINGS_COL}/${docId}`;
+  const ref = doc(db, BOOKINGS_COL, docId);
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) return;
+    await updateDoc(ref, {
+      deleted: true,
+      managerPin: cleanPin,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

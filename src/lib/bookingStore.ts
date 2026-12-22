@@ -4,6 +4,10 @@ import {
   sanitizeSizesList,
 } from './catalogSync';
 import {
+  computeIsLiveEmailEnabled,
+  validateCustomerEmail,
+} from './mallConfig';
+import {
   BagItem,
   BookingRecord,
   BranchName,
@@ -61,6 +65,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   heroHeadline: 'Reserve your size online. Walk in & pick up in minutes.',
   announcementBanner: 'Hirapur & Rangatand · 4-Digit Express Counter Pickup',
   openingHours: '9:30 AM – 9:30 PM',
+  mallPhone: '',
+  mallEmail: 'veyrocodex@gmail.com',
+  mallAddress: '',
+  isLiveEmailEnabled: false,
 };
 
 const BOOKINGS_KEY = 'shankar_mall_fashion_bookings_v2';
@@ -70,6 +78,9 @@ const CUSTOM_PRODUCTS_KEY = 'shankar_mall_custom_products_v1';
 const PRODUCT_OVERRIDES_KEY = 'shankar_mall_product_overrides_v1';
 const SITE_SETTINGS_KEY = 'shankar_mall_site_settings_v2';
 const LIVE_DEALS_KEY = 'shankar_mall_live_deals_v1';
+const SIMULATED_EMAIL_LOGS_KEY = 'shankar_mall_simulated_email_logs_v1';
+const ORDERS_AND_CART_RESET_KEY = 'shankar_mall_orders_cart_reset_v1';
+export const ORDERS_AND_CART_RESET_VERSION = '2026-12-22-restart-1';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -100,13 +111,46 @@ export function resetMemoryStorageForTests(): void {
   memoryMap.clear();
 }
 
+/**
+ * Runs once per browser/device for the current reset version to clear saved cart,
+ * cached orders, device order IDs, and simulated email logs so everyone starts fresh.
+ * Any items added or orders placed afterward persist normally across reloads.
+ */
+export function applyOneTimeOrdersAndCartReset(customStorage?: StorageLike): boolean {
+  if (!customStorage && (typeof window === 'undefined' || typeof window.localStorage === 'undefined')) {
+    return false;
+  }
+  const storage = getStorage(customStorage);
+  try {
+    if (storage.getItem(ORDERS_AND_CART_RESET_KEY) === ORDERS_AND_CART_RESET_VERSION) {
+      return false;
+    }
+    storage.removeItem(BAG_KEY);
+    storage.removeItem(BOOKINGS_KEY);
+    storage.removeItem(DEVICE_ORDER_IDS_KEY);
+    storage.removeItem(SIMULATED_EMAIL_LOGS_KEY);
+    storage.setItem(ORDERS_AND_CART_RESET_KEY, ORDERS_AND_CART_RESET_VERSION);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const LEGACY_FAKE_BOOKINGS: Array<{ id: string; customerName: string }> = [
   { id: '#SM-4829', customerName: 'Rajesh Kumar Verma' },
   { id: '#SM-3914', customerName: 'Priya Kumari' },
   { id: '#SM-5108', customerName: 'Ankit Agarwal' },
+  { id: '#SM-1146', customerName: 'Test Customer' },
+  { id: '#SM-5072', customerName: 'Test Customer' },
+  { id: '#SM-6507', customerName: 'Test Customer' },
+  { id: '#SM-2843', customerName: 'Deployment Check Customer' },
+  { id: '#SM-4537', customerName: 'Aarav Local' },
 ];
 
-export function isLegacyFakeBooking(booking: Pick<BookingRecord, 'id' | 'customerName'>): boolean {
+export function isLegacyFakeBooking(
+  booking: Pick<BookingRecord, 'id' | 'customerName' | 'deleted'>
+): boolean {
+  if (booking.deleted === true) return true;
   const id = (booking.id || '').trim();
   const name = (booking.customerName || '').trim().toLowerCase();
   return LEGACY_FAKE_BOOKINGS.some(
@@ -135,10 +179,16 @@ export function validateIndianPhone(raw: string): boolean {
 
 export function validateBookingCustomerInput(input: {
   customerName: string;
+  customerEmail?: string;
+  requireEmail?: boolean;
   phone?: string;
 }): string | null {
   if (!input.customerName.trim() || input.customerName.trim().length < 2) {
     return 'Please enter your full name (at least 2 characters).';
+  }
+  if (input.requireEmail || (input.customerEmail && input.customerEmail.trim().length > 0)) {
+    const emailErr = validateCustomerEmail(input.customerEmail || '');
+    if (emailErr) return emailErr;
   }
   if (input.phone && input.phone.trim().length > 0 && !validateIndianPhone(input.phone)) {
     return 'Please enter a valid 10-digit WhatsApp number or leave it blank.';
@@ -625,14 +675,26 @@ export function updateProductDetails(
 export function loadSiteSettings(customStorage?: StorageLike): SiteSettings {
   const storage = getStorage(customStorage);
   const raw = storage.getItem(SITE_SETTINGS_KEY);
-  if (!raw) return { ...DEFAULT_SITE_SETTINGS, storeFloors: [...DEFAULT_SITE_SETTINGS.storeFloors] };
+  if (!raw) {
+    return {
+      ...DEFAULT_SITE_SETTINGS,
+      storeFloors: [...DEFAULT_SITE_SETTINGS.storeFloors],
+    };
+  }
   try {
     const parsed = JSON.parse(raw) as Partial<SiteSettings>;
+    const mallName =
+      typeof parsed.mallName === 'string' && parsed.mallName.trim()
+        ? parsed.mallName
+        : DEFAULT_SITE_SETTINGS.mallName;
+    const mallPhone = typeof parsed.mallPhone === 'string' ? parsed.mallPhone.trim() : '';
+    const mallEmail =
+      typeof parsed.mallEmail === 'string' && parsed.mallEmail.trim()
+        ? parsed.mallEmail.trim()
+        : DEFAULT_SITE_SETTINGS.mallEmail || '';
+    const mallAddress = typeof parsed.mallAddress === 'string' ? parsed.mallAddress.trim() : '';
     return {
-      mallName:
-        typeof parsed.mallName === 'string' && parsed.mallName.trim()
-          ? parsed.mallName
-          : DEFAULT_SITE_SETTINGS.mallName,
+      mallName,
       tagline:
         typeof parsed.tagline === 'string' && parsed.tagline.trim()
           ? parsed.tagline
@@ -653,9 +715,21 @@ export function loadSiteSettings(customStorage?: StorageLike): SiteSettings {
         typeof parsed.openingHours === 'string' && parsed.openingHours.trim()
           ? parsed.openingHours
           : DEFAULT_SITE_SETTINGS.openingHours,
+      mallPhone,
+      mallEmail,
+      mallAddress,
+      isLiveEmailEnabled: computeIsLiveEmailEnabled({
+        mallName,
+        mallPhone,
+        mallEmail,
+        mallAddress,
+      }),
     };
   } catch {
-    return { ...DEFAULT_SITE_SETTINGS, storeFloors: [...DEFAULT_SITE_SETTINGS.storeFloors] };
+    return {
+      ...DEFAULT_SITE_SETTINGS,
+      storeFloors: [...DEFAULT_SITE_SETTINGS.storeFloors],
+    };
   }
 }
 
@@ -667,14 +741,27 @@ export function saveSiteSettings(
   const floors = Array.isArray(settings.storeFloors)
     ? settings.storeFloors.map((f) => String(f).trim()).filter(Boolean)
     : [];
+  const mallName = settings.mallName.trim() || DEFAULT_SITE_SETTINGS.mallName;
+  const mallPhone = (settings.mallPhone ?? '').trim();
+  const mallEmail = (settings.mallEmail ?? '').trim();
+  const mallAddress = (settings.mallAddress ?? '').trim();
   const normalized: SiteSettings = {
-    mallName: settings.mallName.trim() || DEFAULT_SITE_SETTINGS.mallName,
+    mallName,
     tagline: settings.tagline.trim() || DEFAULT_SITE_SETTINGS.tagline,
     storeFloors: floors.length > 0 ? floors : [...DEFAULT_SITE_SETTINGS.storeFloors],
     heroHeadline: settings.heroHeadline.trim() || DEFAULT_SITE_SETTINGS.heroHeadline,
     announcementBanner:
       settings.announcementBanner.trim() || DEFAULT_SITE_SETTINGS.announcementBanner,
     openingHours: settings.openingHours.trim() || DEFAULT_SITE_SETTINGS.openingHours,
+    mallPhone,
+    mallEmail,
+    mallAddress,
+    isLiveEmailEnabled: computeIsLiveEmailEnabled({
+      mallName,
+      mallPhone,
+      mallEmail,
+      mallAddress,
+    }),
   };
   storage.setItem(SITE_SETTINGS_KEY, JSON.stringify(normalized));
   return normalized;
@@ -761,6 +848,7 @@ export function deleteCustomProduct(
 export function createStandardBooking(
   params: {
     customerName: string;
+    customerEmail?: string;
     phone?: string;
     branch: BranchName;
     pickupSlot: PickupSlot;
@@ -783,12 +871,14 @@ export function createStandardBooking(
   const id = `#SM-${pickupCode}`;
   const summary = calculateBagSummary(params.items);
   const cleanPhone = params.phone ? normalizeIndianPhone(params.phone) : '';
+  const cleanEmail = (params.customerEmail || '').trim().toLowerCase();
 
   const record: StandardBooking = {
     id,
     pickupCode,
     kind: 'standard',
     customerName: params.customerName.trim(),
+    ...(cleanEmail ? { customerEmail: cleanEmail } : {}),
     ...(cleanPhone ? { phone: cleanPhone } : {}),
     branch: params.branch,
     pickupSlot: params.pickupSlot,
@@ -798,6 +888,7 @@ export function createStandardBooking(
     totalMrp: summary.totalMrp,
     savings: summary.savings,
     status: 'Pending',
+    emailNotificationStatus: 'none',
     createdAt: new Date().toISOString(),
   };
 
@@ -840,6 +931,41 @@ export function updateBookingStatus(
   const updated = bookings.map((b) =>
     b.id === bookingId ? { ...b, status: nextStatus } : b
   );
+  saveBookings(updated, customStorage);
+  return updated;
+}
+
+export function updateBookingNotificationState(
+  bookingId: string,
+  patch: {
+    emailNotificationStatus: 'none' | 'simulated_queued' | 'live_sent' | 'live_failed';
+    emailNotificationNote?: string;
+    emailNotificationUpdatedAt?: string;
+  },
+  customStorage?: StorageLike
+): BookingRecord[] {
+  const bookings = loadBookings(customStorage);
+  const updated = bookings.map((b) =>
+    b.id === bookingId
+      ? {
+          ...b,
+          emailNotificationStatus: patch.emailNotificationStatus,
+          emailNotificationNote: patch.emailNotificationNote,
+          emailNotificationUpdatedAt:
+            patch.emailNotificationUpdatedAt || new Date().toISOString(),
+        }
+      : b
+  );
+  saveBookings(updated, customStorage);
+  return updated;
+}
+
+export function removeBooking(
+  bookingId: string,
+  customStorage?: StorageLike
+): BookingRecord[] {
+  const bookings = loadBookings(customStorage);
+  const updated = bookings.filter((b) => b.id !== bookingId);
   saveBookings(updated, customStorage);
   return updated;
 }

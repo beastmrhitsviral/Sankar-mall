@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Mail, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useMotionNav } from '../context/MotionNavContext';
 import {
@@ -9,6 +9,7 @@ import {
   PAYMENT_MODE_LABEL,
   validateBookingCustomerInput,
 } from '../lib/bookingStore';
+import { validateCustomerEmail } from '../lib/mallConfig';
 import { resolveOrderProductImage, resolveOrderProductPath } from '../lib/ordersView';
 import { BagItem, BranchName, PickupSlot } from '../lib/types';
 import { QrPassCard } from './QrPassCard';
@@ -42,6 +43,9 @@ export function BagDrawer() {
 
   const { animatedNavigate } = useMotionNav();
   const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [emailConfirmed, setEmailConfirmed] = useState(false);
+  const [emailInlineError, setEmailInlineError] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [branch, setBranch] = useState<BranchName>('Hirapur - Hari Mandir Road');
   const [pickupSlot, setPickupSlot] = useState<PickupSlot>('Within 2 Hours');
@@ -67,17 +71,35 @@ export function BagDrawer() {
     animatedNavigate(productPath, { onBeforeNavigate: closeDrawer });
   };
 
+  const handleConfirmEmail = () => {
+    const emailErr = validateCustomerEmail(customerEmail);
+    if (emailErr) {
+      setEmailConfirmed(false);
+      setEmailInlineError(emailErr);
+      return;
+    }
+    setEmailInlineError(null);
+    setEmailConfirmed(true);
+  };
+
   const handleConfirmBooking = (e: React.FormEvent) => {
     e.preventDefault();
-    const validationError = validateBookingCustomerInput({ customerName, phone });
+    const validationError = validateBookingCustomerInput({
+      customerName,
+      customerEmail,
+      requireEmail: true,
+      phone,
+    });
     if (validationError) {
       setError(validationError);
       return;
     }
     setError(null);
+    setEmailInlineError(null);
     try {
       submitStandardBooking({
         customerName,
+        customerEmail: customerEmail.trim(),
         phone,
         branch,
         pickupSlot,
@@ -396,6 +418,69 @@ export function BagDrawer() {
                             placeholder="Enter your full name"
                             className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm outline-none"
                           />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label htmlFor="bag-email" className="block text-xs font-semibold text-slate-700">
+                            Email for Pickup Notification
+                          </label>
+                          <div className="relative">
+                            <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              id="bag-email"
+                              type="email"
+                              required
+                              value={customerEmail}
+                              onChange={(e) => {
+                                setCustomerEmail(e.target.value);
+                                setEmailConfirmed(false);
+                                if (emailInlineError) setEmailInlineError(null);
+                              }}
+                              placeholder="you@example.com"
+                              className={`w-full h-10 pl-9 pr-3 rounded-lg border text-sm outline-none transition-colors ${
+                                emailConfirmed
+                                  ? 'border-emerald-500 bg-emerald-50/40 text-slate-900'
+                                  : emailInlineError
+                                  ? 'border-red-400 focus:border-red-500'
+                                  : 'border-slate-300 focus:border-[#1E3A8A]'
+                              }`}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleConfirmEmail}
+                            data-testid="confirm-email-btn"
+                            className={`w-full h-9 px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                              emailConfirmed
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                : 'border-blue-200 bg-blue-50/60 hover:bg-blue-50 text-[#1E3A8A]'
+                            }`}
+                          >
+                            {emailConfirmed ? (
+                              <>
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>Notification Email Confirmed</span>
+                              </>
+                            ) : (
+                              <>
+                                <Mail className="w-3.5 h-3.5 shrink-0" />
+                                <span>Send Notification to This Email</span>
+                              </>
+                            )}
+                          </button>
+                          {emailInlineError && (
+                            <p role="alert" className="text-[11px] text-red-600 font-medium">
+                              {emailInlineError}
+                            </p>
+                          )}
+                          {emailConfirmed && !emailInlineError && (
+                            <p
+                              data-testid="email-confirmed-note"
+                              className="text-[11px] text-emerald-700 font-medium"
+                            >
+                              Pickup updates will be sent to {customerEmail.trim()}.
+                            </p>
+                          )}
                         </div>
 
                         <div className="space-y-1.5">

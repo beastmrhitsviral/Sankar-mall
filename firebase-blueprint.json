@@ -269,6 +269,25 @@
           "maxLength": 80,
           "description": "Dhanbad branches opening hours"
         },
+        "mallPhone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Real mall phone or WhatsApp number for live order notifications"
+        },
+        "mallEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Real mall sender or reply-to Gmail address"
+        },
+        "mallAddress": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Real mall street address for pickup directions"
+        },
+        "isLiveEmailEnabled": {
+          "type": "boolean",
+          "description": "Automatically computed gate: true only when mallName, mallPhone, mallEmail, and mallAddress are non-placeholder values"
+        },
         "managerPin": {
           "type": "string",
           "minLength": 4,
@@ -358,6 +377,11 @@
           "maxLength": 100,
           "description": "Customer first/display name for counter pickup callout"
         },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Customer email address for packed / ready-for-pickup notifications"
+        },
         "branch": {
           "type": "string",
           "maxLength": 80,
@@ -378,6 +402,26 @@
           "enum": ["Pending", "Packing", "Ready", "Completed"],
           "maxLength": 20,
           "description": "Fulfillment status"
+        },
+        "emailNotificationStatus": {
+          "type": "string",
+          "enum": ["none", "simulated_queued", "live_sent", "live_failed"],
+          "maxLength": 24,
+          "description": "Status of packed/ready pickup notification dispatch"
+        },
+        "emailNotificationNote": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short display note for simulated or live email delivery state"
+        },
+        "emailNotificationUpdatedAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of latest notification dispatch attempt"
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Optional soft-delete flag to hide removed fake or test orders across devices"
         },
         "items": {
           "type": "array",

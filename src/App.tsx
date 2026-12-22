@@ -7,6 +7,7 @@ import { HERO_IMAGE } from './lib/catalog';
 import { warmHeroImage } from './lib/heroImage';
 import { Header } from './components/Header';
 import { BagDrawer } from './components/BagDrawer';
+import { OrderConfirmationModal } from './components/OrderConfirmationModal';
 import { MobilePillDock } from './components/MobilePillDock';
 import { Footer } from './components/Footer';
 import { ManagerPinModal } from './components/ManagerPinModal';
@@ -109,6 +110,7 @@ function AppShell() {
     <div className="min-h-screen flex flex-col bg-white text-slate-900">
       {!isManagerRoute && <Header />}
       <BagDrawer />
+      <OrderConfirmationModal />
       <ManagerPinModal />
 
       <main className="flex-1 overflow-x-clip">

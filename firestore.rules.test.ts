@@ -44,5 +44,23 @@ test('clothing sections and Dirty Dozen security assertions reject shadow update
   assert.match(rulesText, /isValidSizesList/);
   assert.match(rulesText, /affectedKeys\(\)\.hasOnly/);
   assert.match(rulesText, /existing\(\)\.status != 'Completed'/);
+  assert.match(rulesText, /incoming\(\)\.deleted == true/);
+  assert.match(rulesText, /affectedKeys\(\)\.hasOnly\(\['deleted', 'managerPin', 'updatedAt'\]\)/);
   assert.match(rulesText, /match \/admins\/\{userId\}[\s\S]*allow update: if false;/);
 });
+
+test('firestore.rules validates mall live contact gate and protects customerEmail immutability', () => {
+  assert.match(rulesText, /'mallPhone'/);
+  assert.match(rulesText, /'mallEmail'/);
+  assert.match(rulesText, /'mallAddress'/);
+  assert.match(rulesText, /'isLiveEmailEnabled'/);
+  assert.match(rulesText, /data\.isLiveEmailEnabled is bool/);
+  assert.match(rulesText, /'customerEmail'/);
+  assert.match(rulesText, /'emailNotificationStatus'/);
+  assert.match(rulesText, /'simulated_queued'/);
+  assert.match(rulesText, /'live_sent'/);
+  assert.match(rulesText, /'live_failed'/);
+  assert.match(rulesText, /!\('customerEmail' in existing\(\)\) \|\| incoming\(\)\.customerEmail == existing\(\)\.customerEmail/);
+  assert.equal(/affectedKeys\(\)\.hasOnly\(\[[^\]]*'customerEmail'[^\]]*\]\)/.test(rulesText), false);
+});
+

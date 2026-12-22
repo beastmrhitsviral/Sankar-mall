@@ -6,6 +6,7 @@ import {
   StorageLike,
   addBagItem,
   addCustomProduct,
+  applyOneTimeOrdersAndCartReset,
   buildCustomerNotifyWhatsAppUrl,
   buildStoreWhatsAppUrl,
   calculateBagSummary,
@@ -14,6 +15,7 @@ import {
   findBookingsByQuery,
   generatePickupCode,
   getOrderStatusLabel,
+  getStorage,
   loadBag,
   loadBookings,
   loadDeviceOrderIds,
@@ -22,6 +24,7 @@ import {
   markBagItemsOrderPlaced,
   registerDeviceOrderId,
   removeBagItem,
+  removeBooking,
   resetMemoryStorageForTests,
   resetSiteSettings,
   sanitizeBagItems,
@@ -30,11 +33,21 @@ import {
   saveSiteSettings,
   toggleProductStock,
   updateBagItemQuantity,
+  updateBookingNotificationState,
   updateBookingStatus,
   updateProductDetails,
   updateProductPrice,
+  validateBookingCustomerInput,
   validateIndianPhone,
 } from './bookingStore';
+import {
+  DEFAULT_MALL_LIVE_CONFIG,
+  buildOrderReadyEmailPayload,
+  computeIsLiveEmailEnabled,
+  isPlaceholderValue,
+  resolveMallLiveConfig,
+  validateCustomerEmail,
+} from './mallConfig';
 import { searchProducts } from './catalog';
 import { generateQrMatrix } from './qr';
 
@@ -475,3 +488,210 @@ test('markBagItemsOrderPlaced keeps items in cart with persistent Order Placed s
   assert.equal(reAdded[0].orderPlaced, false);
   assert.equal(reAdded[0].orderPickupCode, undefined);
 });
+
+test('removeBooking removes unwanted orders and loadBookings hides deleted or fake test records', () => {
+  resetMemoryStorageForTests();
+  const realOrder = createStandardBooking({
+    customerName: 'Real Customer',
+    branch: 'Hirapur - Hari Mandir Road',
+    pickupSlot: 'Within 2 Hours',
+    items: [
+      {
+        productId: 'prod-1',
+        slug: 'royal-oxford-slim-cotton-shirt',
+        name: 'Royal Oxford Slim Cotton Shirt',
+        brand: 'Elements Menswear',
+        variant: 'L',
+        price: 1349,
+        mrp: 1899,
+        image: 'https://example.com/shirt.jpg',
+        quantity: 1,
+      },
+    ],
+  });
+
+  saveBookings([
+    realOrder,
+    { ...realOrder, id: '#SM-1146', pickupCode: '1146', customerName: 'Test Customer' },
+    { ...realOrder, id: '#SM-2843', pickupCode: '2843', customerName: 'Deployment Check Customer' },
+    { ...realOrder, id: '#SM-4537', pickupCode: '4537', customerName: 'Aarav Local' },
+    { ...realOrder, id: '#SM-9001', pickupCode: '9001', customerName: 'Soft Deleted', deleted: true },
+  ]);
+
+  const active = loadBookings();
+  assert.equal(active.length, 1);
+  assert.equal(active[0].id, realOrder.id);
+
+  const afterRemove = removeBooking(realOrder.id);
+  assert.equal(afterRemove.length, 0);
+  assert.deepEqual(loadBookings(), []);
+});
+
+test('mallConfig defaults to Sample Mode and auto-computes isLiveEmailEnabled only with real non-placeholder details', () => {
+  assert.equal(DEFAULT_MALL_LIVE_CONFIG.isLiveEmailEnabled, false);
+  assert.equal(isPlaceholderValue(''), true);
+  assert.equal(isPlaceholderValue('demo@example.com'), true);
+  assert.equal(isPlaceholderValue('1234567890'), true);
+  assert.equal(isPlaceholderValue('Veyrozmall Dhanbad'), false);
+
+  assert.equal(
+    computeIsLiveEmailEnabled({
+      mallName: 'Veyrozmall',
+      mallPhone: '1234567890',
+      mallEmail: 'mall@veyroz.in',
+      mallAddress: 'Hari Mandir Road, Hirapur, Dhanbad',
+    }),
+    false
+  );
+
+  assert.equal(
+    computeIsLiveEmailEnabled({
+      mallName: 'Veyrozmall',
+      mallPhone: '+91 98351 22334',
+      mallEmail: 'orders@example.com',
+      mallAddress: 'Hari Mandir Road, Hirapur, Dhanbad',
+    }),
+    false
+  );
+
+  assert.equal(
+    computeIsLiveEmailEnabled({
+      mallName: 'Veyrozmall',
+      mallPhone: '+91 98351 22334',
+      mallEmail: 'orders@veyrozmall.in',
+      mallAddress: 'Hari Mandir Road, Hirapur, Dhanbad 826001',
+    }),
+    true
+  );
+
+  const resolved = resolveMallLiveConfig({
+    mallName: 'Veyrozmall',
+    mallPhone: '+91 98351 22334',
+    mallEmail: 'orders@veyrozmall.in',
+    mallAddress: 'Hari Mandir Road, Hirapur, Dhanbad 826001',
+  });
+  assert.equal(resolved.isLiveEmailEnabled, true);
+});
+
+test('customer email validation, booking persistence, payload formatting, and notification status updates work cleanly', () => {
+  resetMemoryStorageForTests();
+
+  assert.ok(validateCustomerEmail(''));
+  assert.ok(validateCustomerEmail('not-an-email'));
+  assert.equal(validateCustomerEmail('buyer@dhanbad.in'), null);
+
+  assert.ok(
+    validateBookingCustomerInput({
+      customerName: 'Aarav',
+      customerEmail: 'bad-email',
+      requireEmail: true,
+    })
+  );
+  assert.equal(
+    validateBookingCustomerInput({
+      customerName: 'Aarav',
+      customerEmail: 'aarav@dhanbad.in',
+      requireEmail: true,
+    }),
+    null
+  );
+
+  const savedSettings = saveSiteSettings({
+    ...DEFAULT_SITE_SETTINGS,
+    mallName: 'Veyrozmall',
+    mallPhone: '+91 98351 22334',
+    mallEmail: 'orders@veyrozmall.in',
+    mallAddress: 'Hari Mandir Road, Hirapur, Dhanbad 826001',
+  });
+  assert.equal(savedSettings.isLiveEmailEnabled, true);
+
+  const booking = createStandardBooking({
+    customerName: 'Ananya Verma',
+    customerEmail: 'Ananya@Dhanbad.in',
+    branch: 'Hirapur - Hari Mandir Road',
+    pickupSlot: 'Within 2 Hours',
+    items: [
+      {
+        productId: 'prod-1',
+        slug: 'royal-oxford-slim-cotton-shirt',
+        name: 'Royal Oxford Slim Cotton Shirt',
+        brand: 'Elements Menswear',
+        variant: 'M',
+        price: 1349,
+        mrp: 1899,
+        image: 'https://example.com/shirt.jpg',
+        quantity: 2,
+      },
+    ],
+  });
+  assert.equal(booking.customerEmail, 'ananya@dhanbad.in');
+  assert.equal(booking.emailNotificationStatus, 'none');
+
+  const payload = buildOrderReadyEmailPayload({
+    booking,
+    config: resolveMallLiveConfig(savedSettings),
+    statusTrigger: 'Ready',
+  });
+  assert.equal(payload.subject, 'Your product is ready for pickup at Veyrozmall');
+  assert.ok(payload.text.includes(`#${booking.id.replace(/^#/, '')}`));
+  assert.ok(payload.text.includes('Hari Mandir Road, Hirapur, Dhanbad 826001'));
+  assert.ok(payload.text.includes('+91 98351 22334'));
+  assert.ok(payload.text.includes('Royal Oxford Slim Cotton Shirt'));
+
+  const updated = updateBookingNotificationState(booking.id, {
+    emailNotificationStatus: 'simulated_queued',
+    emailNotificationNote: 'Simulated: Packed notification queued',
+  });
+  const stored = updated.find((b) => b.id === booking.id);
+  assert.equal(stored?.emailNotificationStatus, 'simulated_queued');
+  assert.equal(stored?.emailNotificationNote, 'Simulated: Packed notification queued');
+  assert.ok(stored?.emailNotificationUpdatedAt);
+});
+
+test('applyOneTimeOrdersAndCartReset clears stale cart and orders once while preserving subsequent saves', () => {
+  resetMemoryStorageForTests();
+  const sampleItem = {
+    productId: 'prod-reset-1',
+    slug: 'sample-tee',
+    name: 'Sample Tee',
+    brand: 'Veyrozmall',
+    variant: 'M',
+    price: 799,
+    mrp: 999,
+    image: '',
+    quantity: 1,
+  };
+  saveBag([sampleItem]);
+  createStandardBooking({
+    customerName: 'Old Customer',
+    customerEmail: 'old@example.com',
+    branch: 'Hirapur - Hari Mandir Road',
+    pickupSlot: 'Within 2 Hours',
+    items: [sampleItem],
+  });
+  assert.equal(loadBag().length, 1);
+  assert.equal(loadBookings().length, 1);
+  assert.equal(loadDeviceOrderIds().length, 1);
+
+  const testStorage = getStorage();
+  assert.equal(applyOneTimeOrdersAndCartReset(testStorage), true);
+  assert.deepEqual(loadBag(), []);
+  assert.deepEqual(loadBookings(), []);
+  assert.deepEqual(loadDeviceOrderIds(), []);
+
+  // Subsequent cart items and orders must persist normally on second invocation
+  saveBag([sampleItem]);
+  createStandardBooking({
+    customerName: 'New Customer',
+    customerEmail: 'new@dhanbad.in',
+    branch: 'Hirapur - Hari Mandir Road',
+    pickupSlot: 'Within 2 Hours',
+    items: [sampleItem],
+  });
+  assert.equal(applyOneTimeOrdersAndCartReset(testStorage), false);
+  assert.equal(loadBag().length, 1);
+  assert.equal(loadBookings().length, 1);
+  assert.equal(loadDeviceOrderIds().length, 1);
+});
+
+

@@ -13,6 +13,7 @@ import {
   MANAGER_PIN,
   addBagItem,
   addCustomProduct as storeAddCustomProduct,
+  applyOneTimeOrdersAndCartReset,
   calculateBagSummary,
   createStandardBooking as storeCreateStandardBooking,
   deleteCustomProduct as storeDeleteCustomProduct,
@@ -27,6 +28,7 @@ import {
   loadSiteSettings,
   markBagItemsOrderPlaced,
   removeBagItem,
+  removeBooking as storeRemoveBooking,
   resetSiteSettings as storeResetSiteSettings,
   saveBag,
   saveBookings,
@@ -36,6 +38,7 @@ import {
   saveSiteSettings as storeSaveSiteSettings,
   toggleProductStock as storeToggleProductStock,
   updateBagItemQuantity,
+  updateBookingNotificationState as storeUpdateBookingNotificationState,
   updateBookingStatus as storeUpdateBookingStatus,
   updateProductDetails as storeUpdateProductDetails,
   updateProductPrice as storeUpdateProductPrice,
@@ -51,6 +54,14 @@ import {
 import { sanitizeLiveDealPayload } from '../lib/dealsSync';
 import { testConnection } from '../lib/firebase';
 import {
+  MallLiveConfig,
+  SimulatedEmailLogEntry,
+  buildOrderReadyEmailPayload,
+  loadSimulatedEmailLogs,
+  resolveMallLiveConfig,
+  saveSimulatedEmailLogs,
+} from '../lib/mallConfig';
+import {
   createBookingInFirestore,
   deleteCustomProductFromFirestore,
   deleteLiveDealFromFirestore,
@@ -60,9 +71,11 @@ import {
   publishProductOverrideToFirestore,
   publishSiteSettingsToFirestore,
   resetAndLoadClothingDemoCatalogInFirestore,
+  softDeleteBookingInFirestore,
   subscribeBookings,
   subscribeLiveDeals,
   subscribePublicCatalog,
+  updateBookingNotificationInFirestore,
   updateBookingStatusInFirestore,
 } from '../lib/firestoreCatalog';
 import {
@@ -138,6 +151,10 @@ interface StoreContextValue {
   bookings: BookingRecord[];
   myBookings: BookingRecord[];
   siteSettings: SiteSettings;
+  mallLiveConfig: MallLiveConfig;
+  simulatedEmailLogs: SimulatedEmailLogEntry[];
+  confirmationModalOrder: StandardBooking | null;
+  dismissConfirmationModal: () => void;
   isSectionsDrawerOpen: boolean;
   setSectionsDrawerOpen: (open: boolean) => void;
   isBagDrawerOpen: boolean;
@@ -164,11 +181,13 @@ interface StoreContextValue {
   clearBag: () => void;
   submitStandardBooking: (params: {
     customerName: string;
+    customerEmail: string;
     phone?: string;
     branch: BranchName;
     pickupSlot: PickupSlot;
   }) => StandardBooking;
   updateStatus: (bookingId: string, status: OrderStatus) => void;
+  removeOrder: (bookingId: string) => void;
   addProduct: (input: Omit<Product, 'id' | 'slug'>) => Product;
   deleteProduct: (productId: string) => void;
   toggleStock: (productId: string, inStock: boolean) => void;
@@ -226,6 +245,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [inFlightSettings, setInFlightSettings] = useState(false);
   const [inFlightDealIds, setInFlightDealIds] = useState<string[]>([]);
   const [inFlightDeletedDealIds, setInFlightDeletedDealIds] = useState<string[]>([]);
+  const [inFlightBookingIds, setInFlightBookingIds] = useState<string[]>([]);
+  const [inFlightDeletedBookingIds, setInFlightDeletedBookingIds] = useState<string[]>([]);
+
+  // Run the one-time orders & cart restart once per device before reading saved state
+  useState(() => {
+    applyOneTimeOrdersAndCartReset();
+    return true;
+  });
 
   const [bag, setBag] = useState<BagItem[]>(() => loadBag());
   const isInitialBagMount = useRef(true);
@@ -257,6 +284,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return false;
   });
   const [lastCreatedPass, setLastCreatedPass] = useState<StandardBooking | null>(null);
+  const [confirmationModalOrder, setConfirmationModalOrder] = useState<StandardBooking | null>(null);
+  const [simulatedEmailLogs, setSimulatedEmailLogs] = useState<SimulatedEmailLogEntry[]>(() =>
+    loadSimulatedEmailLogs()
+  );
+
+  const dismissConfirmationModal = useCallback(() => {
+    setConfirmationModalOrder(null);
+  }, []);
 
   // Live Firestore Sync states
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('connecting');
@@ -336,6 +371,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return cloudSiteSettings ?? localSiteSettings ?? DEFAULT_SITE_SETTINGS;
   }, [cloudSiteSettings, inFlightSettings, localSiteSettings, pendingPublish.siteSettingsDirty]);
 
+  const mallLiveConfig = useMemo(() => resolveMallLiveConfig(siteSettings), [siteSettings]);
+
   const liveDeals = useMemo(() => {
     const baseDeals = cloudLiveDeals ?? localLiveDeals;
     const deletedSet = new Set([
@@ -372,23 +409,52 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     pendingPublish.liveDealIds,
   ]);
 
-  // Merge real cloud bookings with local real bookings (excluding legacy fake seed records)
+  // Use live Firestore bookings as authoritative once loaded; keep only in-flight local orders
+  // while their write completes so deleted/stale orders never linger on storefront or manager pages.
   const bookings = useMemo(() => {
-    const map = new Map<string, BookingRecord>();
+    const localMap = new Map<string, BookingRecord>();
     for (const b of localBookings) {
       if (!isLegacyFakeBooking(b)) {
-        map.set(b.id, b);
+        localMap.set(b.id, b);
       }
     }
-    if (cloudBookings && cloudBookings.length > 0) {
-      for (const cb of cloudBookings) {
-        if (isLegacyFakeBooking(cb)) continue;
-        const localMatch = map.get(cb.id);
-        map.set(cb.id, localMatch?.phone ? { ...cb, phone: localMatch.phone } : cb);
+
+    const deletedSet = new Set(inFlightDeletedBookingIds);
+    const inFlightSet = new Set(inFlightBookingIds);
+
+    if (cloudBookings === null) {
+      return Array.from(localMap.values())
+        .filter((b) => !deletedSet.has(b.id))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    const map = new Map<string, BookingRecord>();
+    for (const cb of cloudBookings) {
+      if (isLegacyFakeBooking(cb) || deletedSet.has(cb.id)) continue;
+      const localMatch = localMap.get(cb.id);
+      map.set(cb.id, {
+        ...cb,
+        ...(localMatch?.phone && !cb.phone ? { phone: localMatch.phone } : {}),
+        ...(localMatch?.customerEmail && !cb.customerEmail
+          ? { customerEmail: localMatch.customerEmail }
+          : {}),
+        ...(localMatch?.emailNotificationStatus &&
+        (!cb.emailNotificationStatus || cb.emailNotificationStatus === 'none')
+          ? {
+              emailNotificationStatus: localMatch.emailNotificationStatus,
+              emailNotificationNote: localMatch.emailNotificationNote,
+              emailNotificationUpdatedAt: localMatch.emailNotificationUpdatedAt,
+            }
+          : {}),
+      });
+    }
+    for (const lb of localMap.values()) {
+      if (inFlightSet.has(lb.id) && !deletedSet.has(lb.id) && !map.has(lb.id)) {
+        map.set(lb.id, lb);
       }
     }
     return Array.from(map.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [cloudBookings, localBookings]);
+  }, [cloudBookings, inFlightBookingIds, inFlightDeletedBookingIds, localBookings]);
 
   // Customer-facing orders strictly scoped to orders placed on this device
   const myBookings = useMemo(
@@ -402,6 +468,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localOverrides,
     products,
     localSiteSettings,
+    siteSettings,
+    mallLiveConfig,
     localLiveDeals,
     isPortalAuthorized,
     bookings,
@@ -412,6 +480,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localOverrides,
     products,
     localSiteSettings,
+    siteSettings,
+    mallLiveConfig,
     localLiveDeals,
     isPortalAuthorized,
     bookings,
@@ -641,6 +711,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const submitStandardBooking = useCallback(
     (params: {
       customerName: string;
+      customerEmail: string;
       phone?: string;
       branch: BranchName;
       pickupSlot: PickupSlot;
@@ -670,27 +741,272 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       setLastCreatedPass(record);
-      void createBookingInFirestore(record).catch(() => {
-        // Already persisted locally in localStorage as fallback
-      });
+      setConfirmationModalOrder(record);
+      setInFlightBookingIds((prev) => Array.from(new Set([...prev, record.id])));
+      void createBookingInFirestore(record)
+        .then(() => {
+          setCloudSyncStatus('live');
+        })
+        .catch(() => {
+          // Already persisted locally in localStorage as fallback
+        })
+        .finally(() => {
+          setInFlightBookingIds((prev) => prev.filter((id) => id !== record.id));
+        });
       return record;
     },
     [bag, cloudBookings, localBookings]
   );
 
-  const updateStatus = useCallback((bookingId: string, status: OrderStatus) => {
-    const updated = storeUpdateBookingStatus(bookingId, status);
-    setLocalBookings(updated);
-    const target =
-      latestRef.current.bookings.find((b) => b.id === bookingId) ||
-      updated.find((b) => b.id === bookingId);
-    if (target) {
-      const pinToUse = isManagerUnlocked ? MANAGER_PIN : ADMIN_PIN;
-      void updateBookingStatusInFirestore(target, status, pinToUse).catch(() => {
-        // Optimistic update stays visible locally
+  const appendEmailLog = useCallback((entry: SimulatedEmailLogEntry) => {
+    setSimulatedEmailLogs((prev) => {
+      const next = [entry, ...prev].slice(0, 50);
+      saveSimulatedEmailLogs(next);
+      return next;
+    });
+  }, []);
+
+  const dispatchOrderReadyNotification = useCallback(
+    async (
+      booking: BookingRecord,
+      statusTrigger: 'Packing' | 'Ready',
+      pinToUse: string
+    ) => {
+      const email = (booking.customerEmail || '').trim();
+      if (!email) return;
+
+      const config = resolveMallLiveConfig(latestRef.current.siteSettings);
+      const payload = buildOrderReadyEmailPayload({
+        booking,
+        config,
+        statusTrigger,
       });
+      const nowIso = new Date().toISOString();
+
+      // Sample / Simulated Mode gate: never invoke live SMTP when isLiveEmailEnabled is false
+      if (!config.isLiveEmailEnabled) {
+        const simulatedNote = 'Simulated: Packed notification queued';
+        console.info('[Simulated Order Notification Email]', {
+          to: payload.customerEmail,
+          subject: payload.subject,
+          orderId: payload.orderId,
+          pickupCode: payload.pickupCode,
+          mode: 'simulated',
+          text: payload.text,
+        });
+        appendEmailLog({
+          id: `sim-${Date.now()}-${booking.pickupCode}`,
+          orderId: booking.id,
+          to: payload.customerEmail,
+          subject: payload.subject,
+          bodyPreview: payload.text.slice(0, 220),
+          queuedAt: nowIso,
+          mode: 'simulated',
+          note: simulatedNote,
+        });
+        const nextLocal = storeUpdateBookingNotificationState(booking.id, {
+          emailNotificationStatus: 'simulated_queued',
+          emailNotificationNote: simulatedNote,
+          emailNotificationUpdatedAt: nowIso,
+        });
+        setLocalBookings(nextLocal);
+        void updateBookingNotificationInFirestore(
+          booking,
+          {
+            emailNotificationStatus: 'simulated_queued',
+            emailNotificationNote: simulatedNote,
+            emailNotificationUpdatedAt: nowIso,
+          },
+          pinToUse
+        ).catch(() => {
+          // Local state already updated
+        });
+        return;
+      }
+
+      // Live Gmail SMTP Mode: dispatch through secure backend endpoint
+      try {
+        const response = await fetch('/api/send-order-ready-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = (await response.json()) as {
+          ok?: boolean;
+          simulated?: boolean;
+          missingCredentials?: boolean;
+          reason?: string;
+          error?: string;
+        };
+
+        if (response.ok && result.ok) {
+          const sentNote = `Email sent to ${payload.customerEmail}`;
+          appendEmailLog({
+            id: `live-${Date.now()}-${booking.pickupCode}`,
+            orderId: booking.id,
+            to: payload.customerEmail,
+            subject: payload.subject,
+            bodyPreview: payload.text.slice(0, 220),
+            queuedAt: nowIso,
+            mode: 'live_sent',
+            note: sentNote,
+          });
+          setLocalBookings(
+            storeUpdateBookingNotificationState(booking.id, {
+              emailNotificationStatus: 'live_sent',
+              emailNotificationNote: sentNote,
+              emailNotificationUpdatedAt: nowIso,
+            })
+          );
+          void updateBookingNotificationInFirestore(
+            booking,
+            {
+              emailNotificationStatus: 'live_sent',
+              emailNotificationNote: sentNote,
+              emailNotificationUpdatedAt: nowIso,
+            },
+            pinToUse
+          ).catch(() => {});
+        } else if (result.simulated) {
+          const simulatedNote = 'Simulated: Packed notification queued';
+          setLocalBookings(
+            storeUpdateBookingNotificationState(booking.id, {
+              emailNotificationStatus: 'simulated_queued',
+              emailNotificationNote: simulatedNote,
+              emailNotificationUpdatedAt: nowIso,
+            })
+          );
+          void updateBookingNotificationInFirestore(
+            booking,
+            {
+              emailNotificationStatus: 'simulated_queued',
+              emailNotificationNote: simulatedNote,
+              emailNotificationUpdatedAt: nowIso,
+            },
+            pinToUse
+          ).catch(() => {});
+        } else {
+          const failNote =
+            result.reason ||
+            result.error ||
+            'Live email pending server Gmail App Password setup.';
+          appendEmailLog({
+            id: `fail-${Date.now()}-${booking.pickupCode}`,
+            orderId: booking.id,
+            to: payload.customerEmail,
+            subject: payload.subject,
+            bodyPreview: payload.text.slice(0, 220),
+            queuedAt: nowIso,
+            mode: 'live_failed',
+            note: failNote,
+          });
+          setLocalBookings(
+            storeUpdateBookingNotificationState(booking.id, {
+              emailNotificationStatus: 'live_failed',
+              emailNotificationNote: failNote.slice(0, 240),
+              emailNotificationUpdatedAt: nowIso,
+            })
+          );
+          void updateBookingNotificationInFirestore(
+            booking,
+            {
+              emailNotificationStatus: 'live_failed',
+              emailNotificationNote: failNote.slice(0, 240),
+              emailNotificationUpdatedAt: nowIso,
+            },
+            pinToUse
+          ).catch(() => {});
+        }
+      } catch {
+        const failNote = 'Unable to reach email server route. Check server status.';
+        setLocalBookings(
+          storeUpdateBookingNotificationState(booking.id, {
+            emailNotificationStatus: 'live_failed',
+            emailNotificationNote: failNote,
+            emailNotificationUpdatedAt: nowIso,
+          })
+        );
+      }
+    },
+    [appendEmailLog]
+  );
+
+  const updateStatus = useCallback(
+    (bookingId: string, status: OrderStatus) => {
+      const updated = storeUpdateBookingStatus(bookingId, status);
+      setLocalBookings(updated);
+      const target =
+        latestRef.current.bookings.find((b) => b.id === bookingId) ||
+        updated.find((b) => b.id === bookingId);
+      if (target) {
+        const pinToUse = isManagerUnlocked ? MANAGER_PIN : ADMIN_PIN;
+        setPublishStatus('publishing');
+        setPublishError(null);
+        void updateBookingStatusInFirestore(target, status, pinToUse)
+          .then(() => {
+            setCloudSyncStatus('live');
+            setPublishStatus('published');
+            setLastPublishedAt(Date.now());
+            if (
+              (status === 'Packing' || status === 'Ready') &&
+              target.customerEmail &&
+              target.emailNotificationStatus !== 'live_sent'
+            ) {
+              void dispatchOrderReadyNotification(
+                { ...target, status },
+                status,
+                pinToUse
+              );
+            }
+          })
+          .catch((err) => {
+            setPublishStatus('error');
+            setPublishError(
+              err instanceof Error ? err.message : 'Unable to sync order status to Firebase.'
+            );
+            if (
+              (status === 'Packing' || status === 'Ready') &&
+              target.customerEmail &&
+              target.emailNotificationStatus !== 'live_sent'
+            ) {
+              void dispatchOrderReadyNotification(
+                { ...target, status },
+                status,
+                pinToUse
+              );
+            }
+          });
+      }
+    },
+    [dispatchOrderReadyNotification, isManagerUnlocked]
+  );
+
+  const removeOrder = useCallback((bookingId: string) => {
+    const target = latestRef.current.bookings.find((b) => b.id === bookingId);
+    const updated = storeRemoveBooking(bookingId);
+    setLocalBookings(updated);
+    setCloudBookings((prev) => (prev ? prev.filter((b) => b.id !== bookingId) : prev));
+    if (target) {
+      setInFlightDeletedBookingIds((prev) => Array.from(new Set([...prev, bookingId])));
+      setPublishStatus('publishing');
+      setPublishError(null);
+      void softDeleteBookingInFirestore(target, MANAGER_PIN)
+        .then(() => {
+          setCloudSyncStatus('live');
+          setPublishStatus('published');
+          setLastPublishedAt(Date.now());
+        })
+        .catch((err) => {
+          setPublishStatus('error');
+          setPublishError(
+            err instanceof Error ? err.message : 'Unable to remove order from Firebase.'
+          );
+        })
+        .finally(() => {
+          setInFlightDeletedBookingIds((prev) => prev.filter((id) => id !== bookingId));
+        });
     }
-  }, [isManagerUnlocked]);
+  }, []);
 
   const addProduct = useCallback(
     (input: Omit<Product, 'id' | 'slug'>) => {
@@ -1167,6 +1483,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       bookings,
       myBookings,
       siteSettings,
+      mallLiveConfig,
+      simulatedEmailLogs,
+      confirmationModalOrder,
+      dismissConfirmationModal,
       isSectionsDrawerOpen,
       setSectionsDrawerOpen,
       isBagDrawerOpen,
@@ -1187,6 +1507,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearBag,
       submitStandardBooking,
       updateStatus,
+      removeOrder,
       addProduct,
       deleteProduct,
       toggleStock,
@@ -1215,6 +1536,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       bookings,
       myBookings,
       siteSettings,
+      mallLiveConfig,
+      simulatedEmailLogs,
+      confirmationModalOrder,
+      dismissConfirmationModal,
       isSectionsDrawerOpen,
       isBagDrawerOpen,
       isPinModalOpen,
@@ -1231,6 +1556,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearBag,
       submitStandardBooking,
       updateStatus,
+      removeOrder,
       addProduct,
       deleteProduct,
       toggleStock,

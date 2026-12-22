@@ -133,6 +133,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'mallName', 'tagline', 'storeFloors',
           'heroHeadline', 'announcementBanner', 'openingHours',
+          'mallPhone', 'mallEmail', 'mallAddress', 'isLiveEmailEnabled',
           'managerPin', 'authorUid', 'createdAt', 'updatedAt'
         ])
         && (!('mallName' in data) || (data.mallName is string && data.mallName.size() >= 1 && data.mallName.size() <= 80))
@@ -141,6 +142,10 @@ service cloud.firestore {
         && data.heroHeadline is string && data.heroHeadline.size() >= 1 && data.heroHeadline.size() <= 180
         && data.announcementBanner is string && data.announcementBanner.size() >= 1 && data.announcementBanner.size() <= 180
         && data.openingHours is string && data.openingHours.size() >= 1 && data.openingHours.size() <= 80
+        && (!('mallPhone' in data) || (data.mallPhone is string && data.mallPhone.size() <= 40))
+        && (!('mallEmail' in data) || (data.mallEmail is string && data.mallEmail.size() <= 160))
+        && (!('mallAddress' in data) || (data.mallAddress is string && data.mallAddress.size() <= 320))
+        && (!('isLiveEmailEnabled' in data) || data.isLiveEmailEnabled is bool)
         && data.managerPin is string && data.managerPin.size() >= 4 && data.managerPin.size() <= 16 && data.managerPin.matches('^[0-9]+$')
         && (!('authorUid' in data) || (data.authorUid is string && data.authorUid.size() <= 128))
         && data.createdAt is timestamp
@@ -195,18 +200,24 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'pickupCode', 'kind', 'customerName', 'branch', 'pickupSlot',
-          'paymentMode', 'status', 'items', 'subtotal', 'totalMrp',
+          'id', 'pickupCode', 'kind', 'customerName', 'customerEmail', 'branch', 'pickupSlot',
+          'paymentMode', 'status', 'emailNotificationStatus', 'emailNotificationNote',
+          'emailNotificationUpdatedAt', 'deleted', 'items', 'subtotal', 'totalMrp',
           'savings', 'managerPin', 'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id.size() >= 3 && data.id.size() <= 32
         && data.pickupCode is string && data.pickupCode.size() == 4 && data.pickupCode.matches('^[0-9]{4}$')
         && data.kind == 'standard'
         && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 160))
         && data.branch is string && data.branch.size() >= 2 && data.branch.size() <= 80
         && data.pickupSlot is string && data.pickupSlot.size() >= 2 && data.pickupSlot.size() <= 60
         && data.paymentMode is string && data.paymentMode.size() >= 2 && data.paymentMode.size() <= 80
         && data.status in ['Pending', 'Packing', 'Ready', 'Completed']
+        && (!('emailNotificationStatus' in data) || (data.emailNotificationStatus is string && data.emailNotificationStatus in ['none', 'simulated_queued', 'live_sent', 'live_failed']))
+        && (!('emailNotificationNote' in data) || (data.emailNotificationNote is string && data.emailNotificationNote.size() <= 240))
+        && (!('emailNotificationUpdatedAt' in data) || (data.emailNotificationUpdatedAt is string && data.emailNotificationUpdatedAt.size() <= 64))
+        && (!('deleted' in data) || data.deleted is bool)
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map
         && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 5000000
         && data.totalMrp is number && data.totalMrp >= 0 && data.totalMrp <= 5000000
@@ -295,6 +306,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'mallName', 'tagline', 'storeFloors',
           'heroHeadline', 'announcementBanner', 'openingHours',
+          'mallPhone', 'mallEmail', 'mallAddress', 'isLiveEmailEnabled',
           'managerPin', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(settingId);
@@ -360,15 +372,35 @@ service cloud.firestore {
         && incoming().status == 'Pending'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if hasValidStaffOrManagerPin(incoming())
-        && existing().status != 'Completed'
-        && isValidId(bookingId)
+      allow update: if isValidId(bookingId)
         && isValidBooking(incoming())
         && incoming().id == existing().id
         && incoming().pickupCode == existing().pickupCode
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'managerPin', 'updatedAt']);
+        && (
+          (
+            hasValidStaffOrManagerPin(incoming())
+            && existing().status != 'Completed'
+            && (!('customerEmail' in existing()) || incoming().customerEmail == existing().customerEmail)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'emailNotificationStatus', 'emailNotificationNote',
+              'emailNotificationUpdatedAt', 'managerPin', 'updatedAt'
+            ])
+          )
+          || (
+            hasValidStaffOrManagerPin(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'emailNotificationStatus', 'emailNotificationNote',
+              'emailNotificationUpdatedAt', 'managerPin', 'updatedAt'
+            ])
+          )
+          || (
+            hasValidManagerPin(incoming())
+            && incoming().deleted == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['deleted', 'managerPin', 'updatedAt'])
+          )
+        );
       allow delete: if isAdmin() && isValidId(bookingId);
     }
   }

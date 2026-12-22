@@ -1,23 +1,18 @@
 import { useMemo, useState } from 'react';
 import {
-  CheckCircle2,
-  ExternalLink,
   Lock,
   LogOut,
-  Package,
   Search,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
-  buildCustomerNotifyWhatsAppUrl,
   findBookingsByQuery,
-  formatINR,
-  getOrderStatusBadgeClass,
   getOrderStatusLabel,
 } from '../lib/bookingStore';
 import { OrderStatus } from '../lib/types';
 import { CloudPublishBanner } from '../components/CloudPublishBanner';
 import { LiveDealsManagerPanel } from '../components/LiveDealsManagerPanel';
+import { ManageOrderCard } from '../components/ManageOrderCard';
 import { ManageProductsPanel } from '../components/ManageProductsPanel';
 
 type AdminTab = 'reservations' | 'manage-products' | 'live-deals';
@@ -25,9 +20,11 @@ type AdminTab = 'reservations' | 'manage-products' | 'live-deals';
 export function AdminPage() {
   const {
     bookings,
+    products,
     liveDeals,
     siteSettings,
     updateStatus,
+    removeOrder,
     isStaffUnlocked,
     unlockStaffWithPin,
     lockStaff,
@@ -243,108 +240,24 @@ export function AdminPage() {
 
           {filteredBookings.length === 0 ? (
             <div className="p-10 text-center bg-white border border-slate-200 rounded-2xl text-sm text-slate-500">
-              No reservations found for that Pickup Code or status.
+              No real customer orders found for that Pickup Code or status.
             </div>
           ) : (
-            filteredBookings.map((booking) => {
-              const notifyHref = buildCustomerNotifyWhatsAppUrl(booking);
-              const isCompleted = booking.status === 'Completed';
-
-              return (
-                <article
+            <div
+              data-testid="manage-orders-grid"
+              className="grid grid-cols-2 gap-2.5 sm:gap-4"
+            >
+              {filteredBookings.map((booking) => (
+                <ManageOrderCard
                   key={booking.id}
-                  className="border border-slate-200 rounded-2xl bg-white p-5 space-y-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="text-base sm:text-lg font-bold text-slate-900">
-                          {booking.customerName}
-                        </span>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${getOrderStatusBadgeClass(
-                            booking.status
-                          )}`}
-                        >
-                          {getOrderStatusLabel(booking.status)}
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-slate-600">
-                        {booking.branch} · Slot:{' '}
-                        <span className="font-medium text-slate-900">{booking.pickupSlot}</span>
-                        {booking.pickupCode ? (
-                          <span className="text-slate-500"> · Code {booking.pickupCode}</span>
-                        ) : null}
-                        {booking.phone ? ` · +91 ${booking.phone}` : ''}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {!isCompleted && booking.status !== 'Ready' && (
-                        <button
-                          type="button"
-                          onClick={() => updateStatus(booking.id, 'Ready')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-                        >
-                          <Package className="w-3.5 h-3.5" />
-                          <span>Mark Packed</span>
-                        </button>
-                      )}
-
-                      {!isCompleted ? (
-                        <button
-                          type="button"
-                          onClick={() => updateStatus(booking.id, 'Completed')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Mark Completed</span>
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold whitespace-nowrap shrink-0">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Order Completed</span>
-                        </span>
-                      )}
-
-                      {booking.phone && (
-                        <a
-                          href={notifyHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                        >
-                          <span>WhatsApp</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
-                    <ul className="text-xs text-slate-700 space-y-1">
-                      {booking.items.map((item) => (
-                        <li key={`${item.productId}-${item.variant}`}>
-                          • {item.name} (Size{' '}
-                          <span className="font-mono font-bold text-[#1E3A8A]">{item.variant}</span>) ×{' '}
-                          {item.quantity} —{' '}
-                          <span className="font-mono font-semibold tabular-nums">
-                            {formatINR(item.price * item.quantity)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="text-right">
-                      <p className="text-xs text-slate-500">Counter Total</p>
-                      <p className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-                        {formatINR(booking.subtotal)}
-                      </p>
-                    </div>
-                  </div>
-                </article>
-              );
-            })
+                  booking={booking}
+                  products={products}
+                  onUpdateStatus={updateStatus}
+                  onRemoveOrder={removeOrder}
+                  showWhatsApp
+                />
+              ))}
+            </div>
           )}
         </div>
       )}
