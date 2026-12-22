@@ -1,10 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, Home, PackageCheck, Search, ShoppingBag, X } from 'lucide-react';
+import { Check, ClipboardList, Copy, Home, PackageCheck, ShoppingBag, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { findBookingsByQuery, formatINR } from '../lib/bookingStore';
+import { useMotionNav } from '../context/MotionNavContext';
+import {
+  formatINR,
+  getOrderStatusBadgeClass,
+  getOrderStatusLabel,
+} from '../lib/bookingStore';
+import { resolveOrderProductImage, resolveOrderProductPath } from '../lib/ordersView';
+import { BagItem } from '../lib/types';
 import { AnimatedLink } from './AnimatedLink';
+import { ResilientImage } from './ResilientImage';
 
 function renderBrandName(mallName: string) {
   const parts = mallName.trim().split(/\s+/).filter(Boolean);
@@ -22,29 +30,21 @@ function renderBrandName(mallName: string) {
 
 export function Header() {
   const { pathname } = useLocation();
+  const { animatedNavigate } = useMotionNav();
   const {
     bagSummary,
     setBagDrawerOpen,
     siteSettings,
-    lastCreatedPass,
-    bookings,
+    myBookings,
+    products,
   } = useStore();
   const isHome = pathname === '/';
   const [isTrackDrawerOpen, setTrackDrawerOpen] = useState(false);
-  const [trackCodeQuery, setTrackCodeQuery] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   useEffect(() => {
     setTrackDrawerOpen(false);
   }, [pathname]);
-
-  const drawerRecord = useMemo(() => {
-    if (trackCodeQuery.trim()) {
-      const hits = findBookingsByQuery(trackCodeQuery, undefined, bookings);
-      return hits[0] ?? null;
-    }
-    return lastCreatedPass ?? bookings[0] ?? null;
-  }, [bookings, lastCreatedPass, trackCodeQuery]);
 
   const handleCopyCode = async (code: string) => {
     try {
@@ -54,6 +54,14 @@ export function Header() {
     }
     setCopiedCode(code);
     window.setTimeout(() => setCopiedCode(null), 2000);
+  };
+
+  const openProduct = (item: BagItem) => {
+    const productPath = resolveOrderProductPath(item, products);
+    if (!productPath) return;
+    animatedNavigate(productPath, {
+      onBeforeNavigate: () => setTrackDrawerOpen(false),
+    });
   };
 
   if (!isHome) {
@@ -96,14 +104,24 @@ export function Header() {
             </AnimatedLink>
           </div>
 
-          {/* Top-Right: Track Pickup Code Drawer Trigger + Bag Drawer Trigger */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Top-Right: Orders Link + Track Pickup Code Drawer Trigger + Bag Drawer Trigger */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <AnimatedLink
+              to="/orders"
+              aria-label="View Orders"
+              title="Orders"
+              className="h-9 px-2.5 sm:px-3.5 inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 hover:bg-blue-50 text-slate-700 hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0"
+            >
+              <ClipboardList className="w-4 h-4 shrink-0" />
+              <span className="text-xs font-semibold">Orders</span>
+            </AnimatedLink>
+
             <button
               type="button"
               onClick={() => setTrackDrawerOpen(true)}
-              aria-label="Track 4-Digit Pickup Code"
-              title="Track 4-Digit Pickup Code"
-              className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 hover:bg-blue-50 text-slate-700 hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="Track My Orders"
+              title="Track"
+              className="h-9 px-2.5 sm:px-3.5 inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 hover:bg-blue-50 text-slate-700 hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <PackageCheck className="w-4 h-4 shrink-0" />
               <span className="text-xs font-semibold">Track</span>
@@ -128,7 +146,7 @@ export function Header() {
         </div>
       </header>
 
-      {/* Top-Right Track Pickup Code Drawer */}
+      {/* Top-Right Track Drawer — strictly shows only this device's orders, no PIN search */}
       <AnimatePresence>
         {isTrackDrawerOpen && (
           <div className="fixed inset-0 z-50 flex justify-end">
@@ -147,16 +165,16 @@ export function Header() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 36, stiffness: 420, mass: 0.75 }}
-              aria-label="Track 4-Digit Pickup Code Drawer"
+              aria-label="Track My Orders Drawer"
               className="relative z-10 w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col will-change-transform transform-gpu"
             >
               <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
                 <div>
                   <h2 className="font-display text-lg font-bold text-slate-900">
-                    Express Pickup Code
+                    Track Your Orders
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Check counter packing status by 4-digit code
+                    Orders placed on this device
                   </p>
                 </div>
                 <button
@@ -169,116 +187,138 @@ export function Header() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-5 space-y-5">
-                <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={trackCodeQuery}
-                    onChange={(e) => setTrackCodeQuery(e.target.value)}
-                    placeholder="Enter 4-digit Pickup Code (e.g. 4829)"
-                    className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-300 bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
-                  />
-                </div>
-
-                {drawerRecord ? (
-                  <div className="rounded-2xl border-2 border-[#1E3A8A]/20 bg-slate-50/70 p-4 space-y-4">
-                    <div className="rounded-xl bg-[#0F172A] text-white p-4 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">
-                          4-Digit Pickup Code
-                        </p>
-                        <p className="font-mono text-3xl sm:text-4xl font-extrabold tracking-[0.2em] mt-1 tabular-nums text-white">
-                          {drawerRecord.pickupCode}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyCode(drawerRecord.pickupCode)}
-                        className="h-9 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        {copiedCode === drawerRecord.pickupCode ? (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copy Code</span>
-                          </>
-                        )}
-                      </button>
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {myBookings.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-7 text-center space-y-3">
+                    <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 mx-auto flex items-center justify-center">
+                      <PackageCheck className="w-5 h-5 text-[#1E3A8A]" />
                     </div>
-
-                    <p className="text-xs font-medium text-[#1E3A8A] bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-                      Show or tell this 4-digit Pickup Code at the Express Counter.
+                    <p className="font-display text-base font-bold text-slate-900">
+                      No orders on this device yet
                     </p>
-
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <div>
-                        <p className="font-semibold text-slate-900 text-sm">
-                          {drawerRecord.customerName}
-                        </p>
-                        <p className="text-slate-500">{drawerRecord.branch}</p>
-                      </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
-                          drawerRecord.status === 'Completed'
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : drawerRecord.status === 'Ready'
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                            : drawerRecord.status === 'Packing'
-                            ? 'bg-amber-100 text-amber-800 border-amber-200'
-                            : 'bg-blue-100 text-blue-800 border-blue-200'
-                        }`}
-                      >
-                        {drawerRecord.status}
-                      </span>
-                    </div>
-
-                    <div className="border-t border-slate-200 pt-3 space-y-1.5 text-xs">
-                      {drawerRecord.items.map((item) => (
-                        <div
-                          key={`${item.productId}-${item.variant}`}
-                          className="flex items-center justify-between gap-2"
-                        >
-                          {item.slug ? (
-                            <AnimatedLink
-                              to={`/product/${item.slug}`}
-                              onBeforeNavigate={() => setTrackDrawerOpen(false)}
-                              className="text-slate-700 hover:text-[#1E3A8A] hover:underline truncate"
-                            >
-                              {item.name} ({item.variant}) × {item.quantity}
-                            </AnimatedLink>
-                          ) : (
-                            <span className="text-slate-700 truncate">
-                              {item.name} ({item.variant}) × {item.quantity}
-                            </span>
-                          )}
-                          <span className="font-mono font-semibold text-slate-900 shrink-0">
-                            {formatINR(item.price * item.quantity)}
-                          </span>
-                        </div>
-                      ))}
-                      <div className="pt-2 border-t border-slate-200 flex items-center justify-between font-semibold text-slate-900">
-                        <span>Counter Payable</span>
-                        <span className="font-mono">{formatINR(drawerRecord.subtotal)}</span>
-                      </div>
-                    </div>
+                    <p className="text-xs text-slate-500">
+                      Place an order from your bag to track packing status and view your Pickup PIN here.
+                    </p>
+                    <AnimatedLink
+                      to="/sections"
+                      onBeforeNavigate={() => setTrackDrawerOpen(false)}
+                      className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-xs font-semibold transition-colors"
+                    >
+                      Browse Clothing
+                    </AnimatedLink>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
-                    No reservation found for &ldquo;{trackCodeQuery}&rdquo;.
+                  <div className="space-y-4">
+                    {myBookings.map((booking) => (
+                      <div
+                        key={booking.id}
+                        className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5"
+                      >
+                        <div className="rounded-xl bg-[#0F172A] text-white p-3.5 flex items-center justify-between gap-3">
+                          <div>
+                            <p className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">
+                              Pickup PIN
+                            </p>
+                            <p className="font-mono text-2xl font-extrabold tracking-[0.2em] mt-0.5 tabular-nums text-white">
+                              {booking.pickupCode}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyCode(booking.pickupCode)}
+                            className="h-9 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                          >
+                            {copiedCode === booking.pickupCode ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 text-sm truncate">
+                              {booking.customerName}
+                            </p>
+                            <p className="text-slate-500 truncate">{booking.branch}</p>
+                          </div>
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${getOrderStatusBadgeClass(
+                              booking.status
+                            )}`}
+                          >
+                            {getOrderStatusLabel(booking.status)}
+                          </span>
+                        </div>
+
+                        <ul className="border-t border-slate-200 pt-2.5 space-y-2">
+                          {booking.items.map((item, idx) => {
+                            const productPath = resolveOrderProductPath(item, products);
+                            const imgSrc = resolveOrderProductImage(item, products);
+
+                            return (
+                              <li
+                                key={`${booking.id}-${item.productId}-${idx}`}
+                                role={productPath ? 'link' : undefined}
+                                tabIndex={productPath ? 0 : undefined}
+                                onClick={() => openProduct(item)}
+                                onKeyDown={(e) => {
+                                  if (productPath && (e.key === 'Enter' || e.key === ' ')) {
+                                    e.preventDefault();
+                                    openProduct(item);
+                                  }
+                                }}
+                                className={`flex items-center gap-2.5 rounded-xl p-1.5 -mx-1.5 transition-colors ${
+                                  productPath ? 'cursor-pointer hover:bg-white' : ''
+                                }`}
+                              >
+                                <div className="w-11 h-11 rounded-lg overflow-hidden bg-slate-200 shrink-0">
+                                  <ResilientImage
+                                    src={imgSrc}
+                                    alt={item.name}
+                                    loading="eager"
+                                    compactFallback
+                                    className="w-full h-full object-cover object-[50%_20%]"
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-semibold text-slate-800 truncate">
+                                    {item.name}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500">
+                                    Qty {item.quantity}
+                                  </p>
+                                </div>
+                                <span className="font-mono text-xs font-semibold text-slate-900 shrink-0">
+                                  {formatINR(item.price * item.quantity)}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+
+                        <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-900">
+                          <span>Counter Payable</span>
+                          <span className="font-mono">{formatINR(booking.subtotal)}</span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
 
                 <AnimatedLink
                   to="/track-order"
                   onBeforeNavigate={() => setTrackDrawerOpen(false)}
-                  className="block w-full h-11 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold flex items-center justify-center transition-colors"
+                  className="w-full h-11 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold flex items-center justify-center transition-colors"
                 >
-                  Open Full Pickup Tracker
+                  Open Full Tracker
                 </AnimatedLink>
               </div>
             </motion.aside>

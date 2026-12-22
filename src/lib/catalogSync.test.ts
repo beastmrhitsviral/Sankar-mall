@@ -89,7 +89,7 @@ test('sanitizeCustomProductPayload enforces blueprint bounds, valid sectionSlug,
       aisleLocation: 'Ground Floor · Ethnic Wing',
       highlights: [],
     },
-    '2014'
+    '19800'
   );
 
   assert.match(sanitized.id, BLUEPRINT_LIMITS.idPattern);
@@ -112,14 +112,14 @@ test('sanitizeProductOverridePayload and sanitizeSiteSettingsPayload enforce def
       sizes: [{ size: 'M', price: 1199, mrp: 1599, inStock: true }],
     },
     false,
-    '2014'
+    '19800'
   );
   assert.equal(ov.productId, 'prod-1');
   assert.equal(ov.inStock, false);
   assert.equal(ov.price, 1199);
   assert.equal(ov.mrp, 1199);
   assert.equal(ov.sizes?.length, 1);
-  assert.equal(ov.managerPin, '2014');
+  assert.equal(ov.managerPin, '19800');
 
   const settings = sanitizeSiteSettingsPayload(
     {
@@ -130,13 +130,13 @@ test('sanitizeProductOverridePayload and sanitizeSiteSettingsPayload enforce def
       announcementBanner: 'Live Banner',
       openingHours: '9 AM - 9 PM',
     },
-    '2014'
+    '19800'
   );
   assert.ok(settings.heroHeadline.length > 0);
   assert.equal(settings.mallName, 'Shankar Mall');
   assert.equal(settings.storeFloors.length, 2);
   assert.equal(settings.announcementBanner, 'Live Banner');
-  assert.equal(settings.managerPin, '2014');
+  assert.equal(settings.managerPin, '19800');
 
   assert.equal(countPendingChanges(EMPTY_PENDING_PUBLISH), 0);
   assert.equal(

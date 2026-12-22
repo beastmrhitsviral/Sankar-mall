@@ -1,6 +1,6 @@
 import { Product, Section, SectionSlug } from './types';
 
-export const HERO_IMAGE = '/src/assets/images/shankar_fashion_hero_1796139587874.jpg';
+export const HERO_IMAGE = '/assets/images/shankar_fashion_hero.jpg';
 
 export const SECTIONS: Section[] = [
   {

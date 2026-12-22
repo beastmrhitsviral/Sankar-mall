@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SITE_SETTINGS,
+  MANAGER_PIN,
   StorageLike,
   addBagItem,
   addCustomProduct,
@@ -9,17 +10,23 @@ import {
   buildStoreWhatsAppUrl,
   calculateBagSummary,
   createStandardBooking,
+  filterDeviceBookings,
   findBookingsByQuery,
   generatePickupCode,
+  getOrderStatusLabel,
   loadBag,
   loadBookings,
+  loadDeviceOrderIds,
   loadProducts,
   loadSiteSettings,
+  markBagItemsOrderPlaced,
+  registerDeviceOrderId,
   removeBagItem,
   resetMemoryStorageForTests,
   resetSiteSettings,
   sanitizeBagItems,
   saveBag,
+  saveBookings,
   saveSiteSettings,
   toggleProductStock,
   updateBagItemQuantity,
@@ -31,13 +38,47 @@ import {
 import { searchProducts } from './catalog';
 import { generateQrMatrix } from './qr';
 
-test('pre-seeds 3 Dhanbad fashion express pickup bookings on fresh load', () => {
+test('fresh load has zero fake bookings and scrubs legacy fake demo records', () => {
   resetMemoryStorageForTests();
-  const bookings = loadBookings();
-  assert.equal(bookings.length, 3);
-  assert.equal(bookings[0].id, '#SM-4829');
-  assert.equal(bookings[0].pickupCode, '4829');
-  assert.equal(bookings[0].kind, 'standard');
+  assert.deepEqual(loadBookings(), []);
+
+  saveBookings([
+    {
+      id: '#SM-4829',
+      pickupCode: '4829',
+      kind: 'standard',
+      customerName: 'Rajesh Kumar Verma',
+      branch: 'Hirapur - Hari Mandir Road',
+      pickupSlot: 'Within 2 Hours',
+      paymentMode: 'Pay at Express Counter (Cash / UPI / Card)',
+      items: [],
+      subtotal: 0,
+      totalMrp: 0,
+      savings: 0,
+      status: 'Pending',
+      createdAt: '2026-12-19T10:00:00.000Z',
+    },
+    {
+      id: '#SM-7741',
+      pickupCode: '7741',
+      kind: 'standard',
+      customerName: 'Real Customer',
+      branch: 'Hirapur - Hari Mandir Road',
+      pickupSlot: 'Within 2 Hours',
+      paymentMode: 'Pay at Express Counter (Cash / UPI / Card)',
+      items: [],
+      subtotal: 1299,
+      totalMrp: 1699,
+      savings: 400,
+      status: 'Pending',
+      createdAt: '2026-12-20T10:00:00.000Z',
+    },
+  ]);
+
+  const cleaned = loadBookings();
+  assert.equal(cleaned.length, 1);
+  assert.equal(cleaned[0].id, '#SM-7741');
+  assert.equal(cleaned[0].customerName, 'Real Customer');
 });
 
 test('phone validation enforces 10-digit numbers when provided', () => {
@@ -342,4 +383,95 @@ test('saveBag falls back gracefully when localStorage quota is exceeded with lar
   assert.equal(reloaded.length, 1);
   assert.equal(reloaded[0].productId, 'custom-1');
   assert.equal(reloaded[0].image, '');
+});
+
+test('MANAGER_PIN is updated to 19800 and order status labels use direct words without numbers', () => {
+  assert.equal(MANAGER_PIN, '19800');
+  assert.equal(getOrderStatusLabel('Pending'), 'Order Placed');
+  assert.equal(getOrderStatusLabel('Packing'), 'Order Packed');
+  assert.equal(getOrderStatusLabel('Ready'), 'Ready to Pick Up');
+  assert.equal(getOrderStatusLabel('Completed'), 'Order Completed');
+  for (const status of ['Pending', 'Packing', 'Ready', 'Completed'] as const) {
+    assert.equal(getOrderStatusLabel(status).includes('#'), false);
+  }
+});
+
+test('filterDeviceBookings strictly returns only orders created on this device', () => {
+  resetMemoryStorageForTests();
+  const ownBooking = createStandardBooking({
+    customerName: 'Local Buyer',
+    branch: 'Hirapur - Hari Mandir Road',
+    pickupSlot: 'Within 2 Hours',
+    items: [
+      {
+        productId: 'prod-1',
+        slug: 'royal-oxford-slim-cotton-shirt',
+        name: 'Royal Oxford Slim Cotton Shirt',
+        brand: 'Elements Menswear',
+        variant: 'L',
+        price: 1349,
+        mrp: 1899,
+        image: 'https://example.com/shirt.jpg',
+        quantity: 1,
+      },
+    ],
+  });
+
+  const deviceIds = loadDeviceOrderIds();
+  assert.ok(deviceIds.includes(ownBooking.id));
+
+  const otherDeviceBooking = {
+    ...ownBooking,
+    id: '#SM-9999',
+    pickupCode: '9999',
+    customerName: 'Another Person',
+  };
+
+  const visible = filterDeviceBookings([ownBooking, otherDeviceBooking], deviceIds);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].id, ownBooking.id);
+  assert.equal(visible[0].customerName, 'Local Buyer');
+
+  const extraIds = registerDeviceOrderId('#SM-8888');
+  assert.ok(extraIds.includes('#SM-8888'));
+  assert.ok(extraIds.includes(ownBooking.id));
+});
+
+test('markBagItemsOrderPlaced keeps items in cart with persistent Order Placed state and resets on explicit re-add', () => {
+  resetMemoryStorageForTests();
+  const initialBag = addBagItem([], {
+    productId: 'prod-1',
+    slug: 'royal-oxford-slim-cotton-shirt',
+    name: 'Royal Oxford Slim Cotton Shirt',
+    brand: 'Elements Menswear',
+    variant: 'M',
+    price: 1349,
+    mrp: 1899,
+    image: 'https://example.com/shirt.jpg',
+    quantity: 1,
+  });
+
+  const placedBag = markBagItemsOrderPlaced(initialBag, initialBag, '#SM-6123', '6123');
+  saveBag(placedBag);
+
+  const reloaded = loadBag();
+  assert.equal(reloaded.length, 1);
+  assert.equal(reloaded[0].orderPlaced, true);
+  assert.equal(reloaded[0].orderId, '#SM-6123');
+  assert.equal(reloaded[0].orderPickupCode, '6123');
+
+  const reAdded = addBagItem(reloaded, {
+    productId: 'prod-1',
+    slug: 'royal-oxford-slim-cotton-shirt',
+    name: 'Royal Oxford Slim Cotton Shirt',
+    brand: 'Elements Menswear',
+    variant: 'M',
+    price: 1349,
+    mrp: 1899,
+    image: 'https://example.com/shirt.jpg',
+    quantity: 1,
+  });
+  assert.equal(reAdded.length, 1);
+  assert.equal(reAdded[0].orderPlaced, false);
+  assert.equal(reAdded[0].orderPickupCode, undefined);
 });

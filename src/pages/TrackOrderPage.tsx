@@ -1,28 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Check, CheckCircle2, Clock, Copy, Package, Search } from 'lucide-react';
+import { Check, CheckCircle2, Copy, PackageCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { buildStoreWhatsAppUrl, findBookingsByQuery, formatINR } from '../lib/bookingStore';
-import { BookingRecord, OrderStatus } from '../lib/types';
+import { useMotionNav } from '../context/MotionNavContext';
+import {
+  buildStoreWhatsAppUrl,
+  formatINR,
+  getOrderStatusLabel,
+} from '../lib/bookingStore';
+import { resolveOrderProductImage, resolveOrderProductPath } from '../lib/ordersView';
+import { BagItem, OrderStatus } from '../lib/types';
 import { AnimatedLink } from '../components/AnimatedLink';
+import { ResilientImage } from '../components/ResilientImage';
 
-const STEPS: { key: OrderStatus; label: string; description: string }[] = [
-  {
-    key: 'Pending',
-    label: 'Code Generated',
-    description: 'Confirmed at Fashion Express Pickup desk',
-  },
-  {
-    key: 'Packing',
-    label: 'Packing Outfits',
-    description: 'Counter staff is picking & quality-checking your sizes',
-  },
-  {
-    key: 'Ready',
-    label: 'Ready at Counter',
-    description: 'Packed at Express Counter — show your 4-digit code',
-  },
+const TRACK_STEPS: { key: OrderStatus; label: string }[] = [
+  { key: 'Pending', label: 'Order Placed' },
+  { key: 'Packing', label: 'Order Packed' },
+  { key: 'Ready', label: 'Ready to Pick Up' },
 ];
 
 function getStepIndex(status: OrderStatus): number {
@@ -32,36 +27,22 @@ function getStepIndex(status: OrderStatus): number {
 }
 
 export function TrackOrderPage() {
-  const { bookings } = useStore();
+  const { myBookings, products } = useStore();
+  const { animatedNavigate } = useMotionNav();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialQuery = searchParams.get('id') || '';
-
-  const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<BookingRecord[]>(() =>
-    initialQuery ? findBookingsByQuery(initialQuery, undefined, bookings) : []
-  );
-  const [searched, setSearched] = useState(Boolean(initialQuery));
+  const focusCode = (searchParams.get('id') || '').replace(/[^\d]/g, '');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (query.trim()) {
-      setResults(findBookingsByQuery(query, undefined, bookings));
-    }
-  }, [bookings, query]);
+  const visibleBookings = useMemo(() => {
+    if (!focusCode) return myBookings;
+    const matched = myBookings.filter((b) => b.pickupCode === focusCode);
+    return matched.length > 0 ? matched : myBookings;
+  }, [focusCode, myBookings]);
 
-  const runSearch = (value: string) => {
-    setQuery(value);
-    setSearched(true);
-    setResults(findBookingsByQuery(value, undefined, bookings));
-    if (value.trim()) {
-      setSearchParams({ id: value.trim() });
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    runSearch(query);
-  };
+  const isFiltered =
+    Boolean(focusCode) &&
+    myBookings.length > 1 &&
+    visibleBookings.length < myBookings.length;
 
   const handleCopyCode = async (code: string) => {
     try {
@@ -73,226 +54,290 @@ export function TrackOrderPage() {
     window.setTimeout(() => setCopiedCode(null), 2000);
   };
 
+  const openProduct = (item: BagItem) => {
+    const productPath = resolveOrderProductPath(item, products);
+    if (productPath) {
+      animatedNavigate(productPath);
+    }
+  };
+
   return (
-    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
-      <div className="space-y-2">
-        <p className="text-xs font-semibold text-[#1E3A8A]">Live Express Counter Lookup</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
-          Track Your 4-Digit Pickup Code
-        </h1>
-        <p className="text-sm text-slate-600">
-          Enter your 4-digit Pickup Code (e.g. 4829), Pass ID (#SM-4829), or your name.
-        </p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Enter 4-digit Pickup Code (e.g. 4829) or Customer Name"
-            aria-label="4-Digit Pickup Code or Name"
-            className="w-full h-12 pl-10 pr-4 rounded-xl border border-slate-300 focus:border-[#1E3A8A] text-sm font-mono outline-none"
-          />
-        </div>
-        <button
-          type="submit"
-          className="h-12 px-6 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white font-semibold text-sm transition-colors cursor-pointer shrink-0"
-        >
-          Check Status
-        </button>
-      </form>
-
-      {/* Quick Live Pass Selectors */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-slate-500 font-medium">Active counter codes:</span>
-        {bookings.slice(0, 4).map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            onClick={() => runSearch(b.pickupCode)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:border-[#1E3A8A] font-mono text-slate-800 cursor-pointer transition-colors"
-          >
-            #{b.pickupCode} · {b.status}
-          </button>
-        ))}
-      </div>
-
-      {searched && results.length === 0 && (
-        <div className="p-8 rounded-2xl border border-slate-200 bg-slate-50 text-center space-y-2">
-          <p className="font-display text-lg font-semibold text-slate-900">
-            No reservation found for &ldquo;{query}&rdquo;
-          </p>
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6 sm:space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-[#1E3A8A]">Live Order Status</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
+            Track Your Order
+          </h1>
           <p className="text-sm text-slate-600">
-            Check the 4-digit Pickup Code shown on your confirmation screen.
+            Live progress for orders placed on this device.
           </p>
         </div>
-      )}
 
-      <div className="space-y-6">
-        {results.map((booking) => {
-          const activeStep = getStepIndex(booking.status);
-          const waHref = buildStoreWhatsAppUrl(booking);
+        {isFiltered && (
+          <button
+            type="button"
+            onClick={() => setSearchParams({})}
+            className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:border-[#1E3A8A] text-xs font-semibold text-slate-700 hover:text-[#1E3A8A] cursor-pointer transition-colors"
+          >
+            Show All My Orders ({myBookings.length})
+          </button>
+        )}
+      </div>
 
-          return (
-            <div
-              key={booking.id}
-              className="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-xs"
+      {visibleBookings.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-10 text-center space-y-3">
+          <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 mx-auto flex items-center justify-center">
+            <PackageCheck className="w-6 h-6 text-[#1E3A8A]" />
+          </div>
+          <p className="font-display text-xl font-bold text-slate-900">
+            No orders on this device yet
+          </p>
+          <p className="text-sm text-slate-600 max-w-sm mx-auto">
+            When you place an order from your bag, its Pickup PIN and live tracking progress will appear here.
+          </p>
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+            <AnimatedLink
+              to="/sections"
+              className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold transition-colors"
             >
-              {/* Bold 4-Digit Pickup Code Banner */}
-              <div className="p-5 sm:p-6 bg-[#0F172A] text-white flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-amber-300 font-bold">
-                    4-Digit Express Pickup Code
-                  </p>
-                  <div className="flex items-center gap-3 mt-1">
-                    <span className="font-mono text-4xl font-extrabold tracking-[0.2em] tabular-nums">
-                      {booking.pickupCode}
-                    </span>
+              Browse Clothing
+            </AnimatedLink>
+            <AnimatedLink
+              to="/orders"
+              className="inline-flex items-center justify-center h-10 px-5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold transition-colors"
+            >
+              View Orders
+            </AnimatedLink>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {visibleBookings.map((booking) => {
+            const activeStep = getStepIndex(booking.status);
+            const progressPercent = activeStep === 0 ? 0 : activeStep === 1 ? 50 : 100;
+            const waHref = buildStoreWhatsAppUrl(booking);
+            const statusLabel = getOrderStatusLabel(booking.status);
+            const isCompleted = booking.status === 'Completed';
+
+            return (
+              <div
+                key={booking.id}
+                className="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-xs"
+              >
+                {/* Clean Status Header */}
+                <div className="p-5 sm:p-6 bg-[#0F172A] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+                          isCompleted
+                            ? 'bg-emerald-500 text-white'
+                            : booking.status === 'Ready'
+                            ? 'bg-emerald-400 text-slate-950'
+                            : booking.status === 'Packing'
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-blue-400 text-slate-950'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{statusLabel}</span>
+                      </span>
+                    </div>
+                    <h2 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
+                      {booking.customerName}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-blue-200">
+                      {booking.branch} · {booking.pickupSlot}
+                    </p>
+                  </div>
+
+                  {/* Pickup PIN Display */}
+                  <div className="flex items-center gap-3 bg-white/10 border border-white/15 rounded-xl px-4 py-3 shrink-0 self-start sm:self-center">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-blue-200 font-semibold">
+                        Pickup PIN
+                      </p>
+                      <p className="font-mono text-2xl font-bold tracking-[0.18em] text-amber-300 tabular-nums leading-tight mt-0.5">
+                        {booking.pickupCode}
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => void handleCopyCode(booking.pickupCode)}
-                      className="h-9 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-8 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                     >
                       {copiedCode === booking.pickupCode ? (
                         <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Copied!</span>
+                          <Check className="w-3.5 h-3.5 text-emerald-300" />
+                          <span>Copied</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" />
-                          <span>Copy Code</span>
+                          <span>Copy</span>
                         </>
                       )}
                     </button>
                   </div>
-                  <p className="text-xs text-blue-200 mt-1.5">
-                    Show or tell this 4-digit Pickup Code at the Express Counter.
-                  </p>
                 </div>
 
-                <div className="text-right space-y-1">
-                  <p className="text-sm font-bold text-white">{booking.customerName}</p>
-                  <p className="text-xs text-blue-200">{booking.branch}</p>
-                  <p className="text-xs text-amber-300 font-mono">{booking.pickupSlot}</p>
-                </div>
-              </div>
-
-              <div className="p-5 sm:p-6 space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-500">Current Status:</span>
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-bold ${
-                        booking.status === 'Completed'
-                          ? 'bg-slate-900 text-white'
-                          : booking.status === 'Ready'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : booking.status === 'Packing'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-blue-100 text-blue-800'
-                      }`}
-                    >
-                      {booking.status === 'Completed'
-                        ? 'Completed · Handed Over'
+                <div className="p-5 sm:p-6 space-y-7">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm font-semibold text-slate-800">
+                      {isCompleted
+                        ? 'Your order is completed and handed over. Thank you for shopping with us!'
                         : booking.status === 'Ready'
-                        ? 'Packed & Ready at Counter'
-                        : booking.status}
-                    </span>
+                        ? 'Your outfits are ready to pick up at the Express Counter.'
+                        : booking.status === 'Packing'
+                        ? 'Your order is packed and getting finalized for pickup.'
+                        : 'Your order is placed and waiting to be packed.'}
+                    </p>
+
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                    >
+                      WhatsApp Store Desk
+                    </a>
                   </div>
 
-                  <a
-                    href={waHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold transition-colors"
+                  {/* 3-Ball Line Tracker: Order Placed -> Order Packed -> Ready to Pick Up */}
+                  <div
+                    className="py-3 px-2 sm:px-6"
+                    aria-label="Order tracking progress"
+                    data-testid="track-progress-line"
                   >
-                    WhatsApp Store Desk
-                  </a>
-                </div>
+                    <div className="relative">
+                      {/* Horizontal connecting track between ball 1 and ball 3 centers */}
+                      <div className="absolute top-[15px] left-[16.666%] right-[16.666%] h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                        <motion.div
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: progressPercent / 100 }}
+                          transition={{ type: 'spring', stiffness: 260, damping: 30 }}
+                          className={`h-full origin-left rounded-full ${
+                            activeStep >= 2 ? 'bg-emerald-500' : 'bg-[#1E3A8A]'
+                          }`}
+                        />
+                      </div>
 
-                {/* Animated 3-Step Tracker */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative">
-                  {STEPS.map((step, idx) => {
-                    const completed = idx <= activeStep;
-                    const isCurrent = idx === activeStep;
-                    const Icon =
-                      idx === 0 ? Clock : idx === 1 ? Package : CheckCircle2;
+                      {/* 3 evenly spaced circular ball stops */}
+                      <div className="relative z-10 grid grid-cols-3">
+                        {TRACK_STEPS.map((step, idx) => {
+                          const isReached = idx <= activeStep;
+                          const isCurrent = !isCompleted && idx === activeStep;
+                          const isFinalDone = activeStep === 2 && idx === 2;
 
-                    return (
-                      <motion.div
-                        key={step.key}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.25, delay: idx * 0.08 }}
-                        className={`p-4 rounded-xl border transition-colors ${
-                          isCurrent
-                            ? 'border-[#1E3A8A] bg-blue-50/60'
-                            : completed
-                            ? 'border-emerald-200 bg-emerald-50/40'
-                            : 'border-slate-200 bg-white opacity-60'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 mb-1.5">
-                          <Icon
-                            className={`w-4 h-4 shrink-0 ${
-                              isCurrent
-                                ? 'text-[#1E3A8A]'
-                                : completed
-                                ? 'text-emerald-700'
-                                : 'text-slate-400'
-                            }`}
-                          />
-                          <span className="text-sm font-bold text-slate-900">
-                            {step.label}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600">{step.description}</p>
-                      </motion.div>
-                    );
-                  })}
-                </div>
+                          return (
+                            <div
+                              key={step.key}
+                              className="flex flex-col items-center text-center gap-2.5 px-1"
+                            >
+                              <motion.div
+                                initial={{ scale: 0.85, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{
+                                  type: 'spring',
+                                  stiffness: 380,
+                                  damping: 26,
+                                  delay: idx * 0.08,
+                                }}
+                                aria-current={isCurrent ? 'step' : undefined}
+                                className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors ${
+                                  isFinalDone || (isCompleted && isReached)
+                                    ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm shadow-emerald-200'
+                                    : isReached
+                                    ? isCurrent
+                                      ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white ring-4 ring-blue-100'
+                                      : 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
+                                    : 'bg-white border-slate-300 text-slate-300'
+                                }`}
+                              >
+                                {isReached ? (
+                                  <Check className="w-4 h-4 stroke-[2.8]" />
+                                ) : (
+                                  <span className="w-2.5 h-2.5 rounded-full bg-slate-200" />
+                                )}
+                              </motion.div>
 
-                <div className="border-t border-slate-100 pt-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-                    <span>Reserved Outfits ({booking.items.length})</span>
-                    <span className="font-mono text-slate-900 tabular-nums">
-                      Counter Payable: {formatINR(booking.subtotal)}
-                    </span>
+                              <span
+                                className={`text-[11px] sm:text-sm font-bold leading-tight whitespace-nowrap ${
+                                  isReached ? 'text-slate-900' : 'text-slate-400'
+                                }`}
+                              >
+                                {step.label}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
-                  <ul className="divide-y divide-slate-100">
-                    {booking.items.map((item) => (
-                      <li
-                        key={`${item.productId}-${item.variant}`}
-                        className="py-2 flex items-center justify-between text-sm gap-2"
-                      >
-                        {item.slug ? (
-                          <AnimatedLink
-                            to={`/product/${item.slug}`}
-                            className="text-slate-800 hover:text-[#1E3A8A] hover:underline truncate"
+
+                  {/* Ordered Products — tapping anywhere on a product opens its page */}
+                  <div className="border-t border-slate-100 pt-4 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                      <span>Reserved Outfits ({booking.items.length})</span>
+                      <span className="font-mono text-slate-900 tabular-nums">
+                        Counter Payable: {formatINR(booking.subtotal)}
+                      </span>
+                    </div>
+                    <ul className="space-y-2">
+                      {booking.items.map((item, idx) => {
+                        const productPath = resolveOrderProductPath(item, products);
+                        const imgSrc = resolveOrderProductImage(item, products);
+
+                        return (
+                          <li
+                            key={`${booking.id}-${item.productId}-${idx}`}
+                            role={productPath ? 'link' : undefined}
+                            tabIndex={productPath ? 0 : undefined}
+                            onClick={() => openProduct(item)}
+                            onKeyDown={(e) => {
+                              if (productPath && (e.key === 'Enter' || e.key === ' ')) {
+                                e.preventDefault();
+                                openProduct(item);
+                              }
+                            }}
+                            className={`p-2.5 rounded-xl border border-slate-200 flex items-center gap-3 transition-colors ${
+                              productPath
+                                ? 'cursor-pointer hover:border-[#1E3A8A]/50 hover:bg-blue-50/20'
+                                : ''
+                            }`}
                           >
-                            {item.name} (Size {item.variant}) × {item.quantity}
-                          </AnimatedLink>
-                        ) : (
-                          <span className="text-slate-800 truncate">
-                            {item.name} (Size {item.variant}) × {item.quantity}
-                          </span>
-                        )}
-                        <span className="font-mono font-medium text-slate-900 tabular-nums shrink-0">
-                          {formatINR(item.price * item.quantity)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                            <div className="w-14 h-14 rounded-lg overflow-hidden bg-slate-100 shrink-0">
+                              <ResilientImage
+                                src={imgSrc}
+                                alt={item.name}
+                                loading="eager"
+                                compactFallback
+                                className="w-full h-full object-cover object-[50%_20%]"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-slate-900 truncate">
+                                {item.name}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                {item.brand} · Qty {item.quantity}
+                              </p>
+                            </div>
+                            <span className="font-mono text-sm font-semibold text-slate-900 tabular-nums shrink-0">
+                              {formatINR(item.price * item.quantity)}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

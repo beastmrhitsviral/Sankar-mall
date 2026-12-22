@@ -9,7 +9,11 @@ import {
   MapPin,
 } from 'lucide-react';
 import { generateQrMatrix } from '../lib/qr';
-import { buildStoreWhatsAppUrl, formatINR } from '../lib/bookingStore';
+import {
+  buildStoreWhatsAppUrl,
+  formatINR,
+  getOrderStatusLabel,
+} from '../lib/bookingStore';
 import { BookingRecord } from '../lib/types';
 
 interface QrPassCardProps {
@@ -59,8 +63,8 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
             >
               {booking.pickupCode}
             </p>
-            <p className="font-mono text-[11px] text-blue-200 mt-1.5">
-              Pass Ref: {booking.id}
+            <p className="text-xs text-blue-200 mt-1.5 font-medium">
+              Status: {getOrderStatusLabel(booking.status)}
             </p>
           </div>
 

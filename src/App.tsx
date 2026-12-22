@@ -1,8 +1,10 @@
-import { Suspense, lazy, useLayoutEffect } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import { StoreProvider } from './context/StoreContext';
 import { MotionNavProvider } from './context/MotionNavContext';
+import { HERO_IMAGE } from './lib/catalog';
+import { warmHeroImage } from './lib/heroImage';
 import { Header } from './components/Header';
 import { BagDrawer } from './components/BagDrawer';
 import { MobilePillDock } from './components/MobilePillDock';
@@ -17,6 +19,9 @@ import { SearchResultsPage } from './pages/SearchResultsPage';
 import { SectionsOverviewPage } from './pages/SectionsOverviewPage';
 import { LiveDealsPage } from './pages/LiveDealsPage';
 
+const OrdersPage = lazy(() =>
+  import('./pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))
+);
 const TrackOrderPage = lazy(() =>
   import('./pages/TrackOrderPage').then((m) => ({ default: m.TrackOrderPage }))
 );
@@ -69,7 +74,6 @@ function AnimatedRoutesShell() {
       initial={isSearchMorph ? { opacity: 0 } : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-      className="transform-gpu"
     >
       <Suspense fallback={<RouteFallback />}>
         <Routes location={location}>
@@ -80,6 +84,7 @@ function AnimatedRoutesShell() {
           <Route path="/search-results" element={<SearchResultsPage />} />
           <Route path="/category/:slug" element={<CategoryPage />} />
           <Route path="/product/:slug" element={<ProductDetailPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
           <Route path="/track-order" element={<TrackOrderPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/manager" element={<ManagerPortalPage />} />
@@ -117,6 +122,10 @@ function AppShell() {
 }
 
 export default function App() {
+  useEffect(() => {
+    warmHeroImage(HERO_IMAGE);
+  }, []);
+
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">

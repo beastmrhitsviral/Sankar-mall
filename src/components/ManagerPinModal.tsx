@@ -22,7 +22,7 @@ export function ManagerPinModal() {
 
   const tryPin = useCallback(
     (candidate: string) => {
-      if (candidate.length < 4) return;
+      if (candidate.length < 5) return;
       const ok = unlockManagerWithPin(candidate);
       if (ok) {
         setDigits('');
@@ -56,9 +56,9 @@ export function ManagerPinModal() {
       }
       setErrorMsg('');
       setDigits((prev) => {
-        if (prev.length >= 4) return prev;
+        if (prev.length >= 5) return prev;
         const next = prev + key;
-        if (next.length === 4) {
+        if (next.length === 5) {
           window.setTimeout(() => tryPin(next), 90);
         }
         return next;
@@ -129,7 +129,7 @@ export function ManagerPinModal() {
                   <h2 className="font-display text-base font-bold leading-tight">
                     Shankar Mall Access
                   </h2>
-                  <p className="text-[11px] text-white/75">Enter 4-digit PIN</p>
+                  <p className="text-[11px] text-white/75">Enter 5-digit PIN</p>
                 </div>
               </div>
 
@@ -145,12 +145,12 @@ export function ManagerPinModal() {
               </motion.button>
             </div>
 
-            {/* 4-Digit Masked Input Slots */}
+            {/* 5-Digit Masked Input Slots */}
             <div
               aria-label="Entered PIN digits"
-              className="grid grid-cols-4 gap-3 mb-3 px-2"
+              className="grid grid-cols-5 gap-2 mb-3 px-1"
             >
-              {[0, 1, 2, 3].map((idx) => {
+              {[0, 1, 2, 3, 4].map((idx) => {
                 const filled = idx < digits.length;
                 return (
                   <motion.div

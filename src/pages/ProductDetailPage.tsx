@@ -279,7 +279,7 @@ export function ProductDetailPage() {
                 type="button"
                 disabled={!canReserve}
                 onClick={handleReserve}
-                className={`flex-1 h-12 px-5 rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors ${
+                className={`flex-1 sm:flex-none sm:min-w-[220px] sm:px-8 h-12 px-5 rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
                   !canReserve
                     ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
                     : 'bg-[#1E3A8A] hover:bg-[#172E6E] text-white cursor-pointer'

@@ -16,12 +16,16 @@ import {
   calculateBagSummary,
   createStandardBooking as storeCreateStandardBooking,
   deleteCustomProduct as storeDeleteCustomProduct,
+  filterDeviceBookings,
+  isLegacyFakeBooking,
   loadBag,
   loadBookings,
   loadCustomProducts,
+  loadDeviceOrderIds,
   loadLiveDeals,
   loadProductOverrides,
   loadSiteSettings,
+  markBagItemsOrderPlaced,
   removeBagItem,
   resetSiteSettings as storeResetSiteSettings,
   saveBag,
@@ -74,7 +78,7 @@ import {
   StandardBooking,
 } from '../lib/types';
 
-const MANAGER_SESSION_KEY = 'shankar_manager_unlocked_2014';
+const MANAGER_SESSION_KEY = 'shankar_manager_unlocked_19800';
 const STAFF_SESSION_KEY = 'shankar_admin_unlocked';
 const PENDING_PUBLISH_KEY = 'shankar_mall_pending_publish_v1';
 
@@ -132,6 +136,7 @@ interface StoreContextValue {
   bag: BagItem[];
   bagSummary: ReturnType<typeof calculateBagSummary>;
   bookings: BookingRecord[];
+  myBookings: BookingRecord[];
   siteSettings: SiteSettings;
   isSectionsDrawerOpen: boolean;
   setSectionsDrawerOpen: (open: boolean) => void;
@@ -225,6 +230,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [bag, setBag] = useState<BagItem[]>(() => loadBag());
   const isInitialBagMount = useRef(true);
   const [localBookings, setLocalBookings] = useState<BookingRecord[]>(() => loadBookings());
+  const [deviceOrderIds, setDeviceOrderIds] = useState<string[]>(() => loadDeviceOrderIds());
   const [cloudBookings, setCloudBookings] = useState<BookingRecord[] | null>(null);
 
   useEffect(() => {
@@ -366,19 +372,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     pendingPublish.liveDealIds,
   ]);
 
-  // Merge cloud bookings with local bookings so real-time reservations sync across devices
+  // Merge real cloud bookings with local real bookings (excluding legacy fake seed records)
   const bookings = useMemo(() => {
-    if (!cloudBookings || cloudBookings.length === 0) return localBookings;
     const map = new Map<string, BookingRecord>();
     for (const b of localBookings) {
-      map.set(b.id, b);
+      if (!isLegacyFakeBooking(b)) {
+        map.set(b.id, b);
+      }
     }
-    for (const cb of cloudBookings) {
-      const localMatch = map.get(cb.id);
-      map.set(cb.id, localMatch?.phone ? { ...cb, phone: localMatch.phone } : cb);
+    if (cloudBookings && cloudBookings.length > 0) {
+      for (const cb of cloudBookings) {
+        if (isLegacyFakeBooking(cb)) continue;
+        const localMatch = map.get(cb.id);
+        map.set(cb.id, localMatch?.phone ? { ...cb, phone: localMatch.phone } : cb);
+      }
     }
     return Array.from(map.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [cloudBookings, localBookings]);
+
+  // Customer-facing orders strictly scoped to orders placed on this device
+  const myBookings = useMemo(
+    () => filterDeviceBookings(bookings, deviceOrderIds),
+    [bookings, deviceOrderIds]
+  );
 
   const latestRef = useRef({
     pendingPublish,
@@ -477,6 +493,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setLocalOverrides(loadProductOverrides());
     setBag(loadBag());
     setLocalBookings(loadBookings());
+    setDeviceOrderIds(loadDeviceOrderIds());
     setLocalSiteSettings(loadSiteSettings());
     setLocalLiveDeals(loadLiveDeals());
   }, []);
@@ -581,8 +598,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const safeQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
 
       setLastCreatedPass(null);
-      setBag((prev) =>
-        addBagItem(prev, {
+      setBag((prev) => {
+        const next = addBagItem(prev, {
           productId: product.id,
           slug: product.slug,
           name: product.name,
@@ -592,18 +609,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           mrp: resolvedMrp,
           image: product.image,
           quantity: safeQuantity,
-        })
-      );
+        });
+        saveBag(next);
+        return next;
+      });
     },
     []
   );
 
   const updateBagQuantity = useCallback((productId: string, variant: string, delta: number) => {
-    setBag((prev) => updateBagItemQuantity(prev, productId, variant, delta));
+    setBag((prev) => {
+      const next = updateBagItemQuantity(prev, productId, variant, delta);
+      saveBag(next);
+      return next;
+    });
   }, []);
 
   const removeFromBag = useCallback((productId: string, variant: string) => {
-    setBag((prev) => removeBagItem(prev, productId, variant));
+    setBag((prev) => {
+      const next = removeBagItem(prev, productId, variant);
+      saveBag(next);
+      return next;
+    });
   }, []);
 
   const clearBag = useCallback(() => {
@@ -618,6 +645,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       branch: BranchName;
       pickupSlot: PickupSlot;
     }) => {
+      const itemsToOrder = bag.filter((item) => !item.orderPlaced);
+      if (!itemsToOrder.length) {
+        throw new Error('All items in your bag already have an order placed.');
+      }
       const existingCodes = [
         ...(cloudBookings ?? []).map((b) => b.pickupCode || b.id),
         ...localBookings.map((b) => b.pickupCode || b.id),
@@ -625,20 +656,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const record = storeCreateStandardBooking(
         {
           ...params,
-          items: bag,
+          items: itemsToOrder,
         },
         undefined,
         existingCodes
       );
       setLocalBookings(loadBookings());
-      clearBag();
+      setDeviceOrderIds(loadDeviceOrderIds());
+      // Keep items in the cart and mark the ordered items as "Order Placed"
+      setBag((prev) => {
+        const next = markBagItemsOrderPlaced(prev, itemsToOrder, record.id, record.pickupCode);
+        saveBag(next);
+        return next;
+      });
       setLastCreatedPass(record);
       void createBookingInFirestore(record).catch(() => {
         // Already persisted locally in localStorage as fallback
       });
       return record;
     },
-    [bag, clearBag, cloudBookings, localBookings]
+    [bag, cloudBookings, localBookings]
   );
 
   const updateStatus = useCallback((bookingId: string, status: OrderStatus) => {
@@ -1128,6 +1165,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       bag,
       bagSummary,
       bookings,
+      myBookings,
       siteSettings,
       isSectionsDrawerOpen,
       setSectionsDrawerOpen,
@@ -1175,6 +1213,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       bag,
       bagSummary,
       bookings,
+      myBookings,
       siteSettings,
       isSectionsDrawerOpen,
       isBagDrawerOpen,

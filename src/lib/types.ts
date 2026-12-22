@@ -49,6 +49,9 @@ export interface BagItem {
   mrp: number;
   image: string;
   quantity: number;
+  orderPlaced?: boolean;
+  orderId?: string;
+  orderPickupCode?: string;
 }
 
 export type BranchName =

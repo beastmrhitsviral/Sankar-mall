@@ -19,7 +19,35 @@ import {
 export const STORE_WHATSAPP_NUMBER = '918102800129';
 export const PAYMENT_MODE_LABEL = 'Pay at Express Counter (Cash / UPI / Card)' as const;
 export const ADMIN_PIN = '1234';
-export const MANAGER_PIN = '2014';
+export const MANAGER_PIN = '19800';
+
+export function getOrderStatusLabel(status: OrderStatus): string {
+  switch (status) {
+    case 'Pending':
+      return 'Order Placed';
+    case 'Packing':
+      return 'Order Packed';
+    case 'Ready':
+      return 'Ready to Pick Up';
+    case 'Completed':
+      return 'Order Completed';
+    default:
+      return 'Order Placed';
+  }
+}
+
+export function getOrderStatusBadgeClass(status: OrderStatus): string {
+  switch (status) {
+    case 'Completed':
+      return 'bg-emerald-600 text-white';
+    case 'Ready':
+      return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+    case 'Packing':
+      return 'bg-amber-100 text-amber-900 border border-amber-200';
+    default:
+      return 'bg-blue-100 text-[#1E3A8A] border border-blue-200';
+  }
+}
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   mallName: 'Shankar Mall',
@@ -36,6 +64,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 };
 
 const BOOKINGS_KEY = 'shankar_mall_fashion_bookings_v2';
+const DEVICE_ORDER_IDS_KEY = 'shankar_mall_device_order_ids_v1';
 const BAG_KEY = 'shankar_mall_bag_v1';
 const CUSTOM_PRODUCTS_KEY = 'shankar_mall_custom_products_v1';
 const PRODUCT_OVERRIDES_KEY = 'shankar_mall_product_overrides_v1';
@@ -71,104 +100,22 @@ export function resetMemoryStorageForTests(): void {
   memoryMap.clear();
 }
 
-export const SEEDED_BOOKINGS: BookingRecord[] = [
-  {
-    id: '#SM-4829',
-    pickupCode: '4829',
-    kind: 'standard',
-    customerName: 'Rajesh Kumar Verma',
-    branch: 'Hirapur - Hari Mandir Road',
-    pickupSlot: 'Within 2 Hours',
-    paymentMode: PAYMENT_MODE_LABEL,
-    items: [
-      {
-        productId: 'prod-1',
-        slug: 'royal-oxford-slim-cotton-shirt',
-        name: 'Royal Oxford Slim Cotton Shirt',
-        brand: 'Elements Menswear',
-        variant: 'L',
-        price: 1349,
-        mrp: 1899,
-        image:
-          'https://images.unsplash.com/photo-1580657018950-c7f7d6a6d990?auto=format&fit=crop&w=800&q=80',
-        quantity: 1,
-      },
-      {
-        productId: 'prod-12',
-        slug: 'indigo-stretch-tapered-jeans',
-        name: 'Indigo Stretch Tapered Jeans',
-        brand: 'Dhanbad Denim Co.',
-        variant: '32',
-        price: 1599,
-        mrp: 2299,
-        image:
-          'https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=800&q=80',
-        quantity: 1,
-      },
-    ],
-    subtotal: 2948,
-    totalMrp: 4198,
-    savings: 1250,
-    status: 'Ready',
-    createdAt: '2026-11-28T09:15:00.000Z',
-  },
-  {
-    id: '#SM-3914',
-    pickupCode: '3914',
-    kind: 'standard',
-    customerName: 'Priya Kumari',
-    branch: 'Rangatand - Near Railway Station',
-    pickupSlot: 'Today Evening 5-8 PM',
-    paymentMode: PAYMENT_MODE_LABEL,
-    items: [
-      {
-        productId: 'prod-5',
-        slug: 'banarasi-zari-silk-saree',
-        name: 'Banarasi Zari Border Silk Saree',
-        brand: 'Kashi Weaves Studio',
-        variant: 'Free Size (6.3m)',
-        price: 3499,
-        mrp: 4999,
-        image:
-          'https://plus.unsplash.com/premium_photo-1682092039530-584ae1d9da7f?auto=format&fit=crop&w=800&q=80',
-        quantity: 1,
-      },
-    ],
-    subtotal: 3499,
-    totalMrp: 4999,
-    savings: 1500,
-    status: 'Packing',
-    createdAt: '2026-11-28T10:30:00.000Z',
-  },
-  {
-    id: '#SM-5108',
-    pickupCode: '5108',
-    kind: 'standard',
-    customerName: 'Ankit Agarwal',
-    branch: 'Hirapur - Hari Mandir Road',
-    pickupSlot: 'Tomorrow Morning',
-    paymentMode: PAYMENT_MODE_LABEL,
-    items: [
-      {
-        productId: 'prod-18',
-        slug: 'festive-silk-kurta-nehru-jacket-set',
-        name: 'Festive Silk Kurta & Nehru Jacket Set',
-        brand: 'Shankar Heritage',
-        variant: 'XL',
-        price: 2999,
-        mrp: 4199,
-        image:
-          'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80',
-        quantity: 1,
-      },
-    ],
-    subtotal: 2999,
-    totalMrp: 4199,
-    savings: 1200,
-    status: 'Pending',
-    createdAt: '2026-11-28T11:45:00.000Z',
-  },
+const LEGACY_FAKE_BOOKINGS: Array<{ id: string; customerName: string }> = [
+  { id: '#SM-4829', customerName: 'Rajesh Kumar Verma' },
+  { id: '#SM-3914', customerName: 'Priya Kumari' },
+  { id: '#SM-5108', customerName: 'Ankit Agarwal' },
 ];
+
+export function isLegacyFakeBooking(booking: Pick<BookingRecord, 'id' | 'customerName'>): boolean {
+  const id = (booking.id || '').trim();
+  const name = (booking.customerName || '').trim().toLowerCase();
+  return LEGACY_FAKE_BOOKINGS.some(
+    (fake) => fake.id === id && fake.customerName.toLowerCase() === name
+  );
+}
+
+// No fake demo orders are ever seeded on customer devices.
+export const SEEDED_BOOKINGS: BookingRecord[] = [];
 
 export function normalizeIndianPhone(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -243,36 +190,82 @@ export function calculateBagSummary(items: BagItem[]): {
   };
 }
 
+export function loadDeviceOrderIds(customStorage?: StorageLike): string[] {
+  const storage = getStorage(customStorage);
+  const raw = storage.getItem(DEVICE_ORDER_IDS_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(
+        parsed
+          .map((id) => (typeof id === 'string' ? id.trim() : ''))
+          .filter(Boolean)
+      )
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveDeviceOrderIds(ids: string[], customStorage?: StorageLike): void {
+  const storage = getStorage(customStorage);
+  const clean = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+  safeSetStorageItem(storage, DEVICE_ORDER_IDS_KEY, JSON.stringify(clean));
+}
+
+export function registerDeviceOrderId(orderId: string, customStorage?: StorageLike): string[] {
+  const cleanId = (orderId || '').trim();
+  const current = loadDeviceOrderIds(customStorage);
+  if (!cleanId) return current;
+  const next = Array.from(new Set([cleanId, ...current]));
+  saveDeviceOrderIds(next, customStorage);
+  return next;
+}
+
+export function filterDeviceBookings(
+  allBookings: BookingRecord[],
+  deviceOrderIds: string[]
+): BookingRecord[] {
+  if (!Array.isArray(allBookings) || !Array.isArray(deviceOrderIds) || deviceOrderIds.length === 0) {
+    return [];
+  }
+  const ownedSet = new Set(deviceOrderIds.map((id) => id.trim()).filter(Boolean));
+  return allBookings
+    .filter((b) => ownedSet.has(b.id) && !isLegacyFakeBooking(b))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 export function loadBookings(customStorage?: StorageLike): BookingRecord[] {
   const storage = getStorage(customStorage);
   const raw = storage.getItem(BOOKINGS_KEY);
-  if (!raw) {
-    storage.setItem(BOOKINGS_KEY, JSON.stringify(SEEDED_BOOKINGS));
-    return [...SEEDED_BOOKINGS];
-  }
+  if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as BookingRecord[];
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      storage.setItem(BOOKINGS_KEY, JSON.stringify(SEEDED_BOOKINGS));
-      return [...SEEDED_BOOKINGS];
+    if (!Array.isArray(parsed) || parsed.length === 0) return [];
+    const cleaned = parsed
+      .filter((b) => b && typeof b.id === 'string' && !isLegacyFakeBooking(b))
+      .map((b) => {
+        const match = String(b.id || '').match(/(\d{4})/);
+        const pickupCode =
+          typeof b.pickupCode === 'string' && /^\d{4}$/.test(b.pickupCode)
+            ? b.pickupCode
+            : match
+            ? match[1]
+            : '1000';
+        return {
+          ...b,
+          pickupCode,
+          kind: 'standard' as const,
+        };
+      });
+    if (cleaned.length !== parsed.length) {
+      saveBookings(cleaned, storage);
     }
-    return parsed.map((b) => {
-      const match = String(b.id || '').match(/(\d{4})/);
-      const pickupCode =
-        typeof b.pickupCode === 'string' && /^\d{4}$/.test(b.pickupCode)
-          ? b.pickupCode
-          : match
-          ? match[1]
-          : '1000';
-      return {
-        ...b,
-        pickupCode,
-        kind: 'standard',
-      };
-    });
+    return cleaned;
   } catch {
-    storage.setItem(BOOKINGS_KEY, JSON.stringify(SEEDED_BOOKINGS));
-    return [...SEEDED_BOOKINGS];
+    return [];
   }
 }
 
@@ -319,6 +312,15 @@ export function sanitizeBagItems(rawItems: unknown): BagItem[] {
         price,
         mrp,
         quantity: existing.quantity + quantity,
+        ...(existing.orderPlaced || item.orderPlaced
+          ? {
+              orderPlaced: Boolean(item.orderPlaced ?? existing.orderPlaced),
+              ...(item.orderId || existing.orderId ? { orderId: item.orderId || existing.orderId } : {}),
+              ...(item.orderPickupCode || existing.orderPickupCode
+                ? { orderPickupCode: item.orderPickupCode || existing.orderPickupCode }
+                : {}),
+            }
+          : {}),
       });
     } else {
       merged.set(key, {
@@ -331,11 +333,43 @@ export function sanitizeBagItems(rawItems: unknown): BagItem[] {
         mrp,
         image: typeof item.image === 'string' ? item.image : '',
         quantity,
+        ...(item.orderPlaced === true
+          ? {
+              orderPlaced: true,
+              ...(typeof item.orderId === 'string' && item.orderId.trim()
+                ? { orderId: item.orderId.trim() }
+                : {}),
+              ...(typeof item.orderPickupCode === 'string' && item.orderPickupCode.trim()
+                ? { orderPickupCode: item.orderPickupCode.trim() }
+                : {}),
+            }
+          : {}),
       });
     }
   }
 
   return Array.from(merged.values());
+}
+
+export function markBagItemsOrderPlaced(
+  prev: BagItem[],
+  orderedItems: BagItem[],
+  orderId: string,
+  pickupCode: string
+): BagItem[] {
+  const orderedKeys = new Set(
+    orderedItems.map((i) => `${i.productId}::${(i.variant || 'Standard').trim() || 'Standard'}`)
+  );
+  return sanitizeBagItems(prev).map((item) => {
+    const key = `${item.productId}::${item.variant}`;
+    if (!orderedKeys.has(key)) return item;
+    return {
+      ...item,
+      orderPlaced: true,
+      orderId,
+      orderPickupCode: pickupCode,
+    };
+  });
 }
 
 export function addBagItem(prev: BagItem[], incoming: BagItem): BagItem[] {
@@ -372,6 +406,9 @@ export function addBagItem(prev: BagItem[], incoming: BagItem): BagItem[] {
             price: normalizedIncoming.price,
             mrp: normalizedIncoming.mrp,
             quantity: item.quantity + normalizedIncoming.quantity,
+            orderPlaced: false,
+            orderId: undefined,
+            orderPickupCode: undefined,
           }
         : item
     );
@@ -765,6 +802,7 @@ export function createStandardBooking(
   };
 
   saveBookings([record, ...existing], customStorage);
+  registerDeviceOrderId(record.id, customStorage);
   return record;
 }
 

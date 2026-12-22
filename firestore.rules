@@ -36,14 +36,14 @@ service cloud.firestore {
       return data.managerPin is string
         && data.managerPin.size() >= 4
         && data.managerPin.size() <= 16
-        && data.managerPin == '2014';
+        && data.managerPin == '19800';
     }
 
     function hasValidStaffOrManagerPin(data) {
       return data.managerPin is string
         && data.managerPin.size() >= 4
         && data.managerPin.size() <= 16
-        && data.managerPin in ['2014', '1234'];
+        && data.managerPin in ['19800', '1234'];
     }
 
     function isValidSectionSlug(slug) {

@@ -316,7 +316,7 @@ export function LiveDealsTopBar({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         aria-label="Live Deals active — scroll to deal offers"
-        className="w-full relative overflow-hidden rounded-2xl sm:rounded-full bg-gradient-to-r from-[#0B173D] via-[#1E3A8A] to-[#0B173D] border border-amber-400/55 shadow-md shadow-blue-950/20 px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-white text-left cursor-pointer hover:border-amber-300 transition-colors"
+        className="w-full md:max-w-3xl md:mx-auto relative overflow-hidden rounded-2xl sm:rounded-full bg-gradient-to-r from-[#0B173D] via-[#1E3A8A] to-[#0B173D] border border-amber-400/55 shadow-md shadow-blue-950/20 px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-white text-left cursor-pointer hover:border-amber-300 transition-colors"
       >
         <div
           aria-hidden="true"

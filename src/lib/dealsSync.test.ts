@@ -89,7 +89,7 @@ test('sanitizeLiveDealPayload enforces blueprint limits, dealSize, and fallback 
       dealSize: 'XL',
       promoVideoUrl: 'javascript:alert(1)',
     }),
-    '2014'
+    '19800'
   );
 
   assert.match(sanitized.id, /^[a-zA-Z0-9_\-]+$/);
@@ -98,7 +98,7 @@ test('sanitizeLiveDealPayload enforces blueprint limits, dealSize, and fallback 
   assert.equal(sanitized.dealSize, 'XL');
   assert.equal(sanitized.badgeText.length, DEAL_LIMITS.badgeTextMaxLength);
   assert.equal(sanitized.promoVideoUrl, '');
-  assert.equal(sanitized.managerPin, '2014');
+  assert.equal(sanitized.managerPin, '19800');
 });
 
 test('dealToReservableProduct maps deal pricing, dealSize, and fallback clothing product fields for bag reservation', () => {

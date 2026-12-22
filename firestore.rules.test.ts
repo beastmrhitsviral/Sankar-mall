@@ -10,6 +10,9 @@ test('firestore.rules enforces Eight Pillars baseline primitives', () => {
   assert.match(rulesText, /match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;\s*\}/);
   assert.match(rulesText, /function hasValidManagerPin\(data\)/);
   assert.match(rulesText, /function hasValidStaffOrManagerPin\(data\)/);
+  assert.match(rulesText, /data\.managerPin == '19800'/);
+  assert.match(rulesText, /data\.managerPin in \['19800', '1234'\]/);
+  assert.equal(rulesText.includes("'2014'"), false);
   assert.match(rulesText, /function isValidId\(id\)/);
   assert.match(rulesText, /incoming\(\)\.createdAt\s*==\s*request\.time/);
   assert.match(rulesText, /incoming\(\)\.updatedAt\s*==\s*request\.time/);

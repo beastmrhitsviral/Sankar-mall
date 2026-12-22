@@ -1,8 +1,14 @@
-import { useMemo } from 'react';
-import { motion, useScroll, useTransform } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { ArrowRight, Clock, Flame, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { HERO_IMAGE, SECTIONS } from '../lib/catalog';
+import {
+  HERO_IMAGE_MAX_RETRIES,
+  HERO_RETRY_DELAYS_MS,
+  buildHeroRetryUrl,
+  warmHeroImage,
+} from '../lib/heroImage';
 import { AnimatedLink } from '../components/AnimatedLink';
 import { LiveDealsSection, LiveDealsTopBar } from '../components/LiveDealsSection';
 import { ProductCard } from '../components/ProductCard';
@@ -11,10 +17,79 @@ import { ResilientImage } from '../components/ResilientImage';
 export function HomePage() {
   const { products, siteSettings, liveDeals } = useStore();
   const { scrollY } = useScroll();
-  // Direct 1:1 scroll-mapped GPU transforms (faster scroll = faster zoom in/out, zero spring lag)
-  const heroY = useTransform(scrollY, [0, 440], [0, 32]);
-  const heroScale = useTransform(scrollY, [0, 440], [1, 1.22]);
-  const heroContentY = useTransform(scrollY, [0, 440], [0, -18]);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : false
+  );
+  const [heroRetryAttempt, setHeroRetryAttempt] = useState(0);
+  const heroRetryTimerRef = useRef<number | null>(null);
+  const heroImgRef = useRef<HTMLImageElement | null>(null);
+  const heroSrc = buildHeroRetryUrl(HERO_IMAGE, heroRetryAttempt);
+
+  useEffect(() => {
+    warmHeroImage(HERO_IMAGE);
+  }, []);
+
+  useEffect(() => {
+    const clearTimer = () => {
+      if (heroRetryTimerRef.current !== null) {
+        window.clearTimeout(heroRetryTimerRef.current);
+        heroRetryTimerRef.current = null;
+      }
+    };
+    const handleOnline = () => {
+      const img = heroImgRef.current;
+      if (!img || !img.complete || img.naturalWidth === 0) {
+        setHeroRetryAttempt((prev) => prev + 1);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      clearTimer();
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+
+  const handleHeroError = useCallback(() => {
+    if (heroRetryAttempt >= HERO_IMAGE_MAX_RETRIES) return;
+    const delay =
+      HERO_RETRY_DELAYS_MS[heroRetryAttempt] ?? HERO_RETRY_DELAYS_MS[HERO_RETRY_DELAYS_MS.length - 1];
+    if (heroRetryTimerRef.current !== null) {
+      window.clearTimeout(heroRetryTimerRef.current);
+    }
+    heroRetryTimerRef.current = window.setTimeout(() => {
+      heroRetryTimerRef.current = null;
+      setHeroRetryAttempt((prev) => prev + 1);
+    }, delay);
+  }, [heroRetryAttempt]);
+
+  const handleHeroLoad = useCallback(() => {
+    if (heroRetryTimerRef.current !== null) {
+      window.clearTimeout(heroRetryTimerRef.current);
+      heroRetryTimerRef.current = null;
+    }
+    warmHeroImage(HERO_IMAGE);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Smooth spring-damped scroll parallax on both phone and PC/tablet (gentle zoom on PC to avoid stretching)
+  const smoothScrollY = useSpring(scrollY, {
+    stiffness: 140,
+    damping: 26,
+    mass: 0.2,
+  });
+  const heroY = useTransform(smoothScrollY, [0, 520], [0, isDesktop ? 38 : 42]);
+  const heroScale = useTransform(smoothScrollY, [0, 520], [1, isDesktop ? 1.09 : 1.18]);
+  const heroContentY = useTransform(smoothScrollY, [0, 520], [0, isDesktop ? -22 : -20]);
 
   // Pick 4 trending clothing items from distinct sections for a crisp showcase
   const trendingProducts = useMemo(() => {
@@ -44,85 +119,92 @@ export function HomePage() {
 
   return (
     <div className="pb-24 md:pb-16">
-      {/* 1. Centered Hero Parallax Banner */}
-      <section className="relative isolate overflow-hidden bg-white text-white">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 bottom-3 overflow-hidden"
-        >
-          <motion.div
-            style={{ y: heroY, scale: heroScale }}
-            className="absolute -inset-x-6 -top-16 -bottom-16 pointer-events-none will-change-transform transform-gpu [backface-visibility:hidden] origin-center"
+      {/* 1. Hero Banner — Full-bleed with smooth bottom fade on mobile; unstretched natural banner on PC */}
+      <div className="md:max-w-[1280px] md:mx-auto md:px-6 md:pt-3">
+        <section className="relative isolate overflow-hidden bg-white md:bg-slate-900 md:rounded-3xl md:shadow-sm text-white md:w-full md:h-[500px] lg:h-[560px] md:flex md:flex-col md:justify-center">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 bottom-3 md:inset-0 overflow-hidden bg-gradient-to-br from-[#0f172a] via-[#1E3A8A]/90 to-[#0b1120]"
           >
-            <ResilientImage
-              src={HERO_IMAGE}
-              alt={`${siteSettings.mallName} fashion showroom in Dhanbad`}
-              loading="eager"
-              fetchPriority="high"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/50 to-slate-950/35" />
-          </motion.div>
-        </div>
-
-        {/* Smooth eased fade to solid white ending well above both the image cutoff (12px) and bottom edge */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-2 h-[76px] sm:h-[100px] z-[2] bg-[linear-gradient(to_bottom,rgba(255,255,255,0)_0%,rgba(255,255,255,0.04)_16%,rgba(255,255,255,0.18)_34%,rgba(255,255,255,0.48)_54%,rgba(255,255,255,0.82)_74%,rgba(255,255,255,0.97)_84%,#ffffff_88%,#ffffff_100%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-white z-[2]"
-        />
-
-        {/* Top-only LIVE DEALS bar when live deals are active */}
-        <LiveDealsTopBar onSelectBar={scrollToFlashDeals} className="pt-3 sm:pt-4" />
-
-        <motion.div
-          style={{ y: heroContentY }}
-          className={`relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 will-change-transform [backface-visibility:hidden] ${
-            hasActiveDeals ? 'pt-6 sm:pt-10' : 'pt-12 sm:pt-20 lg:pt-24'
-          } pb-16 sm:pb-24`}
-        >
-          <div className="max-w-4xl mx-auto text-center flex flex-col items-center space-y-4 sm:space-y-5">
-            <p className="text-xs sm:text-sm font-semibold text-amber-300 tracking-wide">
-              {siteSettings.announcementBanner}
-            </p>
-
-            <h1 className="font-display text-[2.25rem] sm:text-5xl lg:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.025em] text-white drop-shadow-[0_6px_28px_rgba(2,6,23,0.65)] [text-wrap:balance]">
-              {siteSettings.heroHeadline}
-            </h1>
-
-            <p className="text-xs sm:text-base text-slate-100 max-w-2xl font-medium drop-shadow-xs">
-              {siteSettings.tagline}
-            </p>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <AnimatedLink
-                to="/sections"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-slate-950 font-semibold text-sm shadow-lg shadow-amber-500/20 transition-colors whitespace-nowrap shrink-0"
-              >
-                <span>Browse Clothing Sections</span>
-                <ArrowRight className="w-4 h-4" />
-              </AnimatedLink>
-
-              <AnimatedLink
-                to="/live-deals"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-slate-900/75 hover:bg-slate-900/90 border border-white/40 text-white font-medium text-sm shadow-md transition-colors whitespace-nowrap shrink-0"
-              >
-                <Flame className="w-4 h-4 text-amber-300" />
-                <span>View Live Flash Deals 🔥</span>
-              </AnimatedLink>
-            </div>
+            <motion.div
+              style={{ y: heroY, scale: heroScale }}
+              className="absolute -inset-x-6 -top-16 -bottom-16 pointer-events-none will-change-transform origin-center"
+            >
+              <img
+                ref={heroImgRef}
+                src={heroSrc}
+                alt={`${siteSettings.mallName} fashion showroom in Dhanbad`}
+                loading="eager"
+                decoding="sync"
+                fetchPriority="high"
+                draggable={false}
+                onLoad={handleHeroLoad}
+                onError={handleHeroError}
+                className="w-full h-full object-cover object-center select-none"
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-slate-950/45 to-slate-950/45" />
+            </motion.div>
           </div>
-        </motion.div>
-      </section>
+
+          {/* Mobile-only smooth eased fade to solid white */}
+          <div
+            aria-hidden="true"
+            className="md:hidden pointer-events-none absolute inset-x-0 bottom-2 h-[76px] sm:h-[100px] z-[2] bg-[linear-gradient(to_bottom,rgba(255,255,255,0)_0%,rgba(255,255,255,0.04)_16%,rgba(255,255,255,0.18)_34%,rgba(255,255,255,0.48)_54%,rgba(255,255,255,0.82)_74%,rgba(255,255,255,0.97)_84%,#ffffff_88%,#ffffff_100%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="md:hidden pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-white z-[2]"
+          />
+
+          {/* Top-only LIVE DEALS bar when live deals are active */}
+          <LiveDealsTopBar onSelectBar={scrollToFlashDeals} className="pt-3 sm:pt-4 md:absolute md:inset-x-0 md:top-0 md:pt-5" />
+
+          <motion.div
+            style={{ y: heroContentY }}
+            className={`relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 will-change-transform ${
+              hasActiveDeals ? 'pt-6 sm:pt-10 md:pt-16' : 'pt-12 sm:pt-20 md:py-16'
+            } pb-16 sm:pb-24 md:pb-16`}
+          >
+            <div className="max-w-4xl mx-auto text-center flex flex-col items-center space-y-4 sm:space-y-5">
+              <p className="text-xs sm:text-sm font-semibold text-amber-300 tracking-wide">
+                {siteSettings.announcementBanner}
+              </p>
+
+              <h1 className="font-display text-[2.25rem] sm:text-5xl lg:text-[4rem] font-extrabold leading-[1.06] tracking-[-0.025em] text-white drop-shadow-[0_6px_28px_rgba(2,6,23,0.65)] [text-wrap:balance]">
+                {siteSettings.heroHeadline}
+              </h1>
+
+              <p className="text-xs sm:text-base text-slate-100 max-w-2xl font-medium drop-shadow-xs">
+                {siteSettings.tagline}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <AnimatedLink
+                  to="/sections"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-slate-950 font-semibold text-sm shadow-lg shadow-amber-500/20 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>Browse Clothing Sections</span>
+                  <ArrowRight className="w-4 h-4" />
+                </AnimatedLink>
+
+                <AnimatedLink
+                  to="/live-deals"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-900/75 hover:bg-slate-900/90 border border-white/40 text-white font-medium text-sm shadow-md transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Flame className="w-4 h-4 text-amber-300" />
+                  <span>View Live Flash Deals 🔥</span>
+                </AnimatedLink>
+              </div>
+            </div>
+          </motion.div>
+        </section>
+      </div>
 
       {/* Live Flash Deals Anchor + Floating Ticker Showcase */}
       <div
         id="live-flash-deals"
         className={`scroll-mt-20 relative z-10 ${
-          hasActiveDeals ? '-mt-10 sm:-mt-14 mb-8 sm:mb-10' : ''
+          hasActiveDeals ? '-mt-10 sm:-mt-14 md:mt-8 mb-8 sm:mb-10' : ''
         }`}
       >
         <LiveDealsSection />
@@ -131,7 +213,7 @@ export function HomePage() {
       {/* 2. Quick Clothing Section Strip */}
       <section
         className={`max-w-[1280px] mx-auto px-4 sm:px-6 space-y-4 relative z-10 ${
-          !hasActiveDeals ? '-mt-6 sm:-mt-10' : ''
+          !hasActiveDeals ? '-mt-6 sm:-mt-10 md:mt-10' : ''
         }`}
       >
         <div className="flex items-end justify-between gap-4">
