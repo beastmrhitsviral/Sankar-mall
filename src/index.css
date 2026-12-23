@@ -94,6 +94,80 @@
   backface-visibility: hidden;
 }
 
+/* Silky-smooth 60fps GPU-composited rising food steam (strictly transform + opacity, zero blur lag) */
+@keyframes catering-steam-rise-a {
+  0% {
+    transform: translate3d(0, 10px, 0) scale3d(0.86, 0.72, 1);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  58% {
+    transform: translate3d(-4px, -10px, 0) scale3d(1.06, 1.05, 1);
+    opacity: 0.56;
+  }
+  100% {
+    transform: translate3d(3px, -28px, 0) scale3d(1.24, 1.18, 1);
+    opacity: 0;
+  }
+}
+
+@keyframes catering-steam-rise-b {
+  0% {
+    transform: translate3d(0, 12px, 0) scale3d(0.82, 0.74, 1);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.92;
+  }
+  60% {
+    transform: translate3d(4px, -12px, 0) scale3d(1.08, 1.08, 1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(-3px, -32px, 0) scale3d(1.28, 1.2, 1);
+    opacity: 0;
+  }
+}
+
+@keyframes catering-steam-rise-c {
+  0% {
+    transform: translate3d(0, 11px, 0) scale3d(0.84, 0.72, 1);
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.78;
+  }
+  62% {
+    transform: translate3d(-3px, -11px, 0) scale3d(1.04, 1.04, 1);
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate3d(4px, -26px, 0) scale3d(1.22, 1.14, 1);
+    opacity: 0;
+  }
+}
+
+.catering-steam-wisp {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.catering-steam-wisp-a {
+  animation: catering-steam-rise-a 3s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.catering-steam-wisp-b {
+  animation: catering-steam-rise-b 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.catering-steam-wisp-c {
+  animation: catering-steam-rise-c 2.9s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -50,15 +50,15 @@ export function SearchResultsPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-[#1E3A8A]">
-              {siteSettings.mallName} Fashion Search
+              {siteSettings.mallName} Catering Search
             </p>
             <h1 className="font-display text-2xl sm:text-4xl font-bold text-slate-900">
               {queryParam.trim()
                 ? `Results for "${queryParam.trim()}"`
-                : 'All Clothing & Styles'}
+                : 'All Catering Packages & Counters'}
             </h1>
             <p className="text-sm text-slate-600">
-              {results.length} {results.length === 1 ? 'outfit' : 'outfits'} ready for Express Counter pickup
+              {results.length} {results.length === 1 ? 'package' : 'packages'} ready for event booking
             </p>
           </div>
 
@@ -104,10 +104,10 @@ export function SearchResultsPage() {
       {results.length === 0 ? (
         <div className="py-16 px-4 text-center border border-slate-200 rounded-2xl bg-slate-50 space-y-4">
           <p className="font-display text-xl font-bold text-slate-900">
-            No outfits found for &ldquo;{queryParam}&rdquo;
+            No packages found for &ldquo;{queryParam}&rdquo;
           </p>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            Try a different keyword or browse all 6 clothing wings.
+            Try a different dish or counter keyword, or browse all catering categories.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <AnimatedLink
@@ -120,7 +120,7 @@ export function SearchResultsPage() {
               to="/category/all"
               className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-semibold"
             >
-              Browse All Clothing
+              Browse All Menus
             </AnimatedLink>
           </div>
         </div>

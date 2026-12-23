@@ -212,7 +212,7 @@ export function ManagerPortalPage() {
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-[#1E3A8A] uppercase tracking-wider">
-              Fashion Mall Manager Portal
+              Catering Manager Portal
             </p>
             <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 truncate">
               {siteSettings.mallName} Control Desk
@@ -252,25 +252,25 @@ export function ManagerPortalPage() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 rounded-2xl bg-white border border-slate-200">
-            <p className="text-xs text-slate-500">Clothing Items</p>
+            <p className="text-xs text-slate-500">Catering Packages</p>
             <p className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-1">
               {products.length}
             </p>
           </div>
           <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-            <p className="text-xs text-emerald-800 font-medium">In Stock</p>
+            <p className="text-xs text-emerald-800 font-medium">Available</p>
             <p className="font-mono text-2xl font-bold text-emerald-900 tabular-nums mt-1">
               {inStockCount}
             </p>
           </div>
           <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200">
-            <p className="text-xs text-rose-800 font-medium">Out of Stock</p>
+            <p className="text-xs text-rose-800 font-medium">Booked Out</p>
             <p className="font-mono text-2xl font-bold text-rose-900 tabular-nums mt-1">
               {outOfStockCount}
             </p>
           </div>
           <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
-            <p className="text-xs text-amber-800 font-medium">Open Pickup Codes</p>
+            <p className="text-xs text-amber-800 font-medium">Open Booking Codes</p>
             <p className="font-mono text-2xl font-bold text-amber-900 tabular-nums mt-1">
               {activeReservationsCount}
             </p>
@@ -318,10 +318,10 @@ export function ManagerPortalPage() {
             <div>
               <h2 className="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-[#1E3A8A]" />
-                <span>Website Text, Branding &amp; Floors Customizer</span>
+                <span>Website Text, Branding &amp; Kitchen Stations</span>
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                Updates Mall Name, Tagline, Store Floors, Banner, and Headline live in Firestore.
+                Updates Brand Name, Tagline, Kitchen Hubs, Banner, and Headline live in Firestore.
               </p>
             </div>
 
@@ -329,7 +329,7 @@ export function ManagerPortalPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label htmlFor="c-mall-name" className="block text-xs font-semibold text-slate-700">
-                    Mall Name
+                    Catering Brand Name
                   </label>
                   <input
                     id="c-mall-name"
@@ -343,7 +343,7 @@ export function ManagerPortalPage() {
 
                 <div className="space-y-1.5">
                   <label htmlFor="c-hours" className="block text-xs font-semibold text-slate-700">
-                    Mall Opening Hours
+                    Kitchen Opening Hours
                   </label>
                   <input
                     id="c-hours"
@@ -358,7 +358,7 @@ export function ManagerPortalPage() {
 
               <div className="space-y-1.5">
                 <label htmlFor="c-tagline" className="block text-xs font-semibold text-slate-700">
-                  Mall Tagline
+                  Catering Tagline
                 </label>
                 <input
                   id="c-tagline"
@@ -398,10 +398,10 @@ export function ManagerPortalPage() {
                 />
               </div>
 
-              {/* Store Floors / Wings Editor */}
+              {/* Kitchen Stations / Counters Editor */}
               <div className="space-y-2.5 pt-1">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Store Floors / Clothing Wings
+                  Kitchen Stations / Live Counters
                 </label>
                 <div className="space-y-2">
                   {storeFloors.map((floor, idx) => (
@@ -422,7 +422,7 @@ export function ManagerPortalPage() {
                           onClick={() =>
                             setStoreFloors((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          aria-label={`Remove floor line ${idx + 1}`}
+                          aria-label={`Remove station line ${idx + 1}`}
                           className="p-2 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -437,7 +437,7 @@ export function ManagerPortalPage() {
                     type="text"
                     value={newFloorInput}
                     onChange={(e) => setNewFloorInput(e.target.value)}
-                    placeholder="Add floor (e.g., 4th Floor · Bridal Studio)"
+                    placeholder="Add station (e.g., Live Counter · Tandoor & Kebab Bar)"
                     className="flex-1 h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
                   />
                   <button
@@ -450,7 +450,7 @@ export function ManagerPortalPage() {
                     className="h-10 px-3.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add Floor</span>
+                    <span>Add Station</span>
                   </button>
                 </div>
               </div>
@@ -495,10 +495,10 @@ export function ManagerPortalPage() {
                 <div>
                   <h3 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
                     <Mail className="w-4 h-4 text-[#1E3A8A]" />
-                    <span>Mall Live Contact Settings</span>
+                    <span>Live Contact &amp; Email Settings</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Stored in Firebase with local fallback. Filling all four real non-placeholder fields automatically activates live pickup emails.
+                    Stored in Firebase with local fallback. Saving real non-placeholder contact details activates live booking emails.
                   </p>
                 </div>
 
@@ -520,21 +520,21 @@ export function ManagerPortalPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label htmlFor="live-mall-name" className="block text-xs font-semibold text-slate-700">
-                      Real Mall Name
+                      Official Catering Name
                     </label>
                     <input
                       id="live-mall-name"
                       type="text"
                       value={mallName}
                       onChange={(e) => setMallName(e.target.value)}
-                      placeholder="Official mall display name"
+                      placeholder="Official display name"
                       className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <label htmlFor="live-mall-phone" className="block text-xs font-semibold text-slate-700">
-                      Real Mall Phone / WhatsApp
+                      Live Phone / WhatsApp
                     </label>
                     <div className="relative">
                       <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -552,7 +552,7 @@ export function ManagerPortalPage() {
 
                 <div className="space-y-1.5">
                   <label htmlFor="live-mall-email" className="block text-xs font-semibold text-slate-700">
-                    Real Mall Gmail Address (Sender / Reply-To)
+                    Sender Gmail Address (Reply-To)
                   </label>
                   <div className="relative">
                     <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -561,7 +561,7 @@ export function ManagerPortalPage() {
                       type="email"
                       value={mallEmail}
                       onChange={(e) => setMallEmail(e.target.value)}
-                      placeholder="store@gmail.com"
+                      placeholder="kitchen@gmail.com"
                       className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
                     />
                   </div>
@@ -569,7 +569,7 @@ export function ManagerPortalPage() {
 
                 <div className="space-y-1.5">
                   <label htmlFor="live-mall-address" className="block text-xs font-semibold text-slate-700">
-                    Real Mall Pickup Address
+                    Kitchen Dispatch Address
                   </label>
                   <div className="relative">
                     <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3 pointer-events-none" />
@@ -594,8 +594,8 @@ export function ManagerPortalPage() {
                   </p>
                   <p>
                     {draftIsLiveEmailEnabled
-                      ? 'Real mall email and phone are saved. Saving switches packed/ready orders to send via /api/send-order-ready-email (configure GMAIL_USER and GMAIL_APP_PASSWORD in server environment variables).'
-                      : 'Sample mode stays active until a real (non-placeholder) mall email and phone number are saved. Default mall name and address are used if left blank.'}
+                      ? 'Real contact email and phone are saved. Saving switches packed/ready bookings to send via /api/send-order-ready-email (configure GMAIL_USER and GMAIL_APP_PASSWORD in server environment variables).'
+                      : 'Sample mode stays active until a real (non-placeholder) contact email and phone number are saved. Default name and address are used if left blank.'}
                   </p>
                 </div>
 
@@ -608,12 +608,12 @@ export function ManagerPortalPage() {
                   {liveContactSaved ? (
                     <>
                       <Check className="w-4 h-4 text-emerald-400" />
-                      <span>Mall Live Contact Settings Saved</span>
+                      <span>Live Contact Settings Saved</span>
                     </>
                   ) : (
                     <>
                       <Save className="w-4 h-4" />
-                      <span>Save Mall Live Contact Settings</span>
+                      <span>Save Live Contact Settings</span>
                     </>
                   )}
                 </motion.button>

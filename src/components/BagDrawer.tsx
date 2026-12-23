@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, CheckCircle2, Mail, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Mail, MapPin, Minus, Phone, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useMotionNav } from '../context/MotionNavContext';
 import {
@@ -42,7 +42,9 @@ export function BagDrawer() {
   } = useStore();
 
   const { animatedNavigate } = useMotionNav();
+  const [isBookingFormOpen, setIsBookingFormOpen] = useState(false);
   const [customerName, setCustomerName] = useState('');
+  const [eventAddress, setEventAddress] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [emailConfirmed, setEmailConfirmed] = useState(false);
   const [emailInlineError, setEmailInlineError] = useState<string | null>(null);
@@ -64,6 +66,7 @@ export function BagDrawer() {
   const closeDrawer = () => {
     setBagDrawerOpen(false);
     setError(null);
+    setIsBookingFormOpen(false);
   };
 
   const openProductPage = (item: BagItem) => {
@@ -86,9 +89,12 @@ export function BagDrawer() {
     e.preventDefault();
     const validationError = validateBookingCustomerInput({
       customerName,
+      eventAddress,
+      requireEventAddress: true,
       customerEmail,
       requireEmail: true,
       phone,
+      requirePhone: true,
     });
     if (validationError) {
       setError(validationError);
@@ -99,13 +105,16 @@ export function BagDrawer() {
     try {
       submitStandardBooking({
         customerName,
+        eventAddress: eventAddress.trim(),
         customerEmail: customerEmail.trim(),
-        phone,
+        phone: phone.trim(),
         branch,
         pickupSlot,
       });
+      setIsBookingFormOpen(false);
+      setBagDrawerOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate pickup code.');
+      setError(err instanceof Error ? err.message : 'Unable to complete your catering booking.');
     }
   };
 
@@ -134,12 +143,12 @@ export function BagDrawer() {
             <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
-                  {lastCreatedPass ? 'Order Placed' : 'Your Fashion Bag'}
+                  {lastCreatedPass ? 'Booking Confirmed' : 'Your Catering Bag'}
                 </h2>
                 <p className="text-xs text-slate-500">
                   {lastCreatedPass
-                    ? 'Show or tell this 4-digit Pickup PIN at the Express Counter'
-                    : `${bagSummary.itemCount} ${bagSummary.itemCount === 1 ? 'item' : 'items'} saved on this device`}
+                    ? 'Show or tell this 4-digit Booking Code at the Catering Desk'
+                    : `${bagSummary.itemCount} ${bagSummary.itemCount === 1 ? 'package' : 'packages'} saved on this device`}
                 </p>
               </div>
               <button
@@ -197,10 +206,10 @@ export function BagDrawer() {
                     <ShoppingBag className="w-6 h-6" />
                   </div>
                   <p className="font-display text-lg font-semibold text-slate-900">
-                    Your pickup bag is empty
+                    Your catering bag is empty
                   </p>
                   <p className="text-sm text-slate-500 mt-1 max-w-xs">
-                    Select your exact size on shirts, sarees, western wear, denim, or kids&apos; outfits and reserve with a 4-digit Pickup PIN.
+                    Select guest plates for wedding buffets, live chaat or tandoor counters, house party combos, or bulk thali packs.
                   </p>
                   <div className="mt-6 flex flex-col gap-2.5 w-full max-w-xs">
                     <button
@@ -210,7 +219,7 @@ export function BagDrawer() {
                       }}
                       className="w-full py-2.5 px-4 rounded-lg bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-[#172E6E] cursor-pointer"
                     >
-                      Browse Clothing Sections
+                      Browse Catering Menus
                     </button>
                     <button
                       type="button"
@@ -267,7 +276,7 @@ export function BagDrawer() {
                                   {item.name}
                                 </p>
                                 <p className="text-xs text-slate-500">
-                                  {item.brand} · Size{' '}
+                                  {item.brand} · Package{' '}
                                   <span className="font-mono font-semibold text-slate-800">
                                     {item.variant}
                                   </span>
@@ -378,184 +387,239 @@ export function BagDrawer() {
                           </span>
                         </div>
                         <div className="flex justify-between text-slate-900 font-bold text-base pt-2 border-t border-slate-200">
-                          <span>Payable at Counter</span>
+                          <span>Total Amount</span>
                           <span className="font-mono tabular-nums">
                             {formatINR(pendingSummary.subtotal)}
                           </span>
                         </div>
                       </div>
 
-                      {/* Zero-Login 2-Tap Express Pickup Form */}
-                      <form onSubmit={handleConfirmBooking} className="space-y-4">
-                        <div>
-                          <h3 className="font-display text-base font-bold text-slate-900">
-                            Express Counter Reservation
-                          </h3>
-                          <p className="text-xs text-slate-500">
-                            Get your instant 4-digit Pickup PIN — no phone login required.
-                          </p>
-                        </div>
-
-                        {error && (
-                          <div
-                            role="alert"
-                            className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium"
-                          >
-                            {error}
-                          </div>
-                        )}
-
-                        <div className="space-y-1.5">
-                          <label htmlFor="bag-name" className="block text-xs font-semibold text-slate-700">
-                            Full Name
-                          </label>
-                          <input
-                            id="bag-name"
-                            type="text"
-                            required
-                            value={customerName}
-                            onChange={(e) => setCustomerName(e.target.value)}
-                            placeholder="Enter your full name"
-                            className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm outline-none"
-                          />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label htmlFor="bag-email" className="block text-xs font-semibold text-slate-700">
-                            Email for Pickup Notification
-                          </label>
-                          <div className="relative">
-                            <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="bag-email"
-                              type="email"
-                              required
-                              value={customerEmail}
-                              onChange={(e) => {
-                                setCustomerEmail(e.target.value);
-                                setEmailConfirmed(false);
-                                if (emailInlineError) setEmailInlineError(null);
-                              }}
-                              placeholder="you@example.com"
-                              className={`w-full h-10 pl-9 pr-3 rounded-lg border text-sm outline-none transition-colors ${
-                                emailConfirmed
-                                  ? 'border-emerald-500 bg-emerald-50/40 text-slate-900'
-                                  : emailInlineError
-                                  ? 'border-red-400 focus:border-red-500'
-                                  : 'border-slate-300 focus:border-[#1E3A8A]'
-                              }`}
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            onClick={handleConfirmEmail}
-                            data-testid="confirm-email-btn"
-                            className={`w-full h-9 px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                              emailConfirmed
-                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                                : 'border-blue-200 bg-blue-50/60 hover:bg-blue-50 text-[#1E3A8A]'
-                            }`}
-                          >
-                            {emailConfirmed ? (
-                              <>
-                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                <span>Notification Email Confirmed</span>
-                              </>
-                            ) : (
-                              <>
-                                <Mail className="w-3.5 h-3.5 shrink-0" />
-                                <span>Send Notification to This Email</span>
-                              </>
-                            )}
-                          </button>
-                          {emailInlineError && (
-                            <p role="alert" className="text-[11px] text-red-600 font-medium">
-                              {emailInlineError}
-                            </p>
-                          )}
-                          {emailConfirmed && !emailInlineError && (
-                            <p
-                              data-testid="email-confirmed-note"
-                              className="text-[11px] text-emerald-700 font-medium"
-                            >
-                              Pickup updates will be sent to {customerEmail.trim()}.
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label htmlFor="bag-phone" className="block text-xs font-semibold text-slate-700">
-                            WhatsApp / Contact Number <span className="text-slate-400 font-normal">(Optional)</span>
-                          </label>
-                          <input
-                            id="bag-phone"
-                            type="tel"
-                            inputMode="numeric"
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                            placeholder="Optional 10-digit WhatsApp"
-                            className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm font-mono tabular-nums outline-none"
-                          />
-                        </div>
-
-                        <fieldset className="space-y-2">
-                          <legend className="text-xs font-semibold text-slate-700">
-                            Select Dhanbad Branch
-                          </legend>
-                          <div className="grid grid-cols-1 gap-2">
-                            {BRANCHES.map((b) => (
-                              <label
-                                key={b}
-                                className={`flex items-center gap-2.5 p-3 rounded-lg border text-sm cursor-pointer transition-colors ${
-                                  branch === b
-                                    ? 'border-[#1E3A8A] bg-blue-50/60 text-slate-900 font-semibold'
-                                    : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-                                }`}
-                              >
-                                <input
-                                  type="radio"
-                                  name="bag-branch"
-                                  value={b}
-                                  checked={branch === b}
-                                  onChange={() => setBranch(b)}
-                                  className="accent-[#1E3A8A]"
-                                />
-                                <span>{b}</span>
-                              </label>
-                            ))}
-                          </div>
-                        </fieldset>
-
-                        <div className="space-y-1.5">
-                          <label htmlFor="bag-slot" className="block text-xs font-semibold text-slate-700">
-                            Pickup Time Slot
-                          </label>
-                          <select
-                            id="bag-slot"
-                            value={pickupSlot}
-                            onChange={(e) => setPickupSlot(e.target.value as PickupSlot)}
-                            className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm bg-white outline-none"
-                          >
-                            {PICKUP_SLOTS.map((slot) => (
-                              <option key={slot} value={slot}>
-                                {slot}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 text-xs text-slate-800">
-                          <span className="font-semibold">Payment Mode:</span> {PAYMENT_MODE_LABEL}
-                        </div>
-
+                      {!isBookingFormOpen ? (
                         <button
-                          type="submit"
+                          type="button"
+                          onClick={() => {
+                            setError(null);
+                            setIsBookingFormOpen(true);
+                          }}
+                          data-testid="cart-book-btn"
                           className="w-full py-3.5 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                         >
-                          <span>Place Order &amp; Get Pickup PIN</span>
+                          <span>Book</span>
                           <ArrowRight className="w-4 h-4" />
                         </button>
-                      </form>
+                      ) : (
+                        <form
+                          onSubmit={handleConfirmBooking}
+                          noValidate
+                          className="space-y-4 border-t border-slate-200 pt-5"
+                          data-testid="catering-booking-form"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h3 className="font-display text-base font-bold text-slate-900">
+                                Booking Details
+                              </h3>
+                              <p className="text-xs text-slate-500">
+                                All fields below are required to confirm your catering booking.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setError(null);
+                                setIsBookingFormOpen(false);
+                              }}
+                              className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer shrink-0"
+                            >
+                              Back
+                            </button>
+                          </div>
+
+                          {error && (
+                            <div
+                              role="alert"
+                              data-testid="booking-form-error"
+                              className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium"
+                            >
+                              {error}
+                            </div>
+                          )}
+
+                          <div className="space-y-1.5">
+                            <label htmlFor="bag-name" className="block text-xs font-semibold text-slate-700">
+                              Full Name <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              id="bag-name"
+                              type="text"
+                              required
+                              value={customerName}
+                              onChange={(e) => setCustomerName(e.target.value)}
+                              placeholder="Enter your full name"
+                              className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm outline-none"
+                            />
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label htmlFor="bag-address" className="block text-xs font-semibold text-slate-700">
+                              Exact Event Address <span className="text-red-500">*</span>
+                            </label>
+                            <div className="relative">
+                              <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                              <textarea
+                                id="bag-address"
+                                rows={2}
+                                required
+                                value={eventAddress}
+                                onChange={(e) => setEventAddress(e.target.value)}
+                                placeholder="Venue / house number, street, landmark, city"
+                                className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm outline-none resize-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label htmlFor="bag-email" className="block text-xs font-semibold text-slate-700">
+                              Email Address <span className="text-red-500">*</span>
+                            </label>
+                            <div className="relative">
+                              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                id="bag-email"
+                                type="email"
+                                required
+                                value={customerEmail}
+                                onChange={(e) => {
+                                  setCustomerEmail(e.target.value);
+                                  setEmailConfirmed(false);
+                                  if (emailInlineError) setEmailInlineError(null);
+                                }}
+                                placeholder="you@example.com"
+                                className={`w-full h-10 pl-9 pr-3 rounded-lg border text-sm outline-none transition-colors ${
+                                  emailConfirmed
+                                    ? 'border-emerald-500 bg-emerald-50/40 text-slate-900'
+                                    : emailInlineError
+                                    ? 'border-red-400 focus:border-red-500'
+                                    : 'border-slate-300 focus:border-[#1E3A8A]'
+                                }`}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleConfirmEmail}
+                              data-testid="confirm-email-btn"
+                              className={`w-full h-9 px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                                emailConfirmed
+                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                  : 'border-blue-200 bg-blue-50/60 hover:bg-blue-50 text-[#1E3A8A]'
+                              }`}
+                            >
+                              {emailConfirmed ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Notification Email Confirmed</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Send Confirmation to This Email</span>
+                                </>
+                              )}
+                            </button>
+                            {emailInlineError && (
+                              <p role="alert" className="text-[11px] text-red-600 font-medium">
+                                {emailInlineError}
+                              </p>
+                            )}
+                            {emailConfirmed && !emailInlineError && (
+                              <p
+                                data-testid="email-confirmed-note"
+                                className="text-[11px] text-emerald-700 font-medium"
+                              >
+                                Confirmation will be sent to {customerEmail.trim()}.
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label htmlFor="bag-phone" className="block text-xs font-semibold text-slate-700">
+                              Phone Number <span className="text-red-500">*</span>
+                            </label>
+                            <div className="relative">
+                              <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                id="bag-phone"
+                                type="tel"
+                                inputMode="numeric"
+                                required
+                                value={phone}
+                                onChange={(e) => setPhone(e.target.value)}
+                                placeholder="10-digit phone number"
+                                className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm font-mono tabular-nums outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <fieldset className="space-y-2">
+                            <legend className="text-xs font-semibold text-slate-700">
+                              Preferred Kitchen Hub
+                            </legend>
+                            <div className="grid grid-cols-1 gap-2">
+                              {BRANCHES.map((b) => (
+                                <label
+                                  key={b}
+                                  className={`flex items-center gap-2.5 p-3 rounded-lg border text-sm cursor-pointer transition-colors ${
+                                    branch === b
+                                      ? 'border-[#1E3A8A] bg-blue-50/60 text-slate-900 font-semibold'
+                                      : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <input
+                                    type="radio"
+                                    name="bag-branch"
+                                    value={b}
+                                    checked={branch === b}
+                                    onChange={() => setBranch(b)}
+                                    className="accent-[#1E3A8A]"
+                                  />
+                                  <span>{b}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </fieldset>
+
+                          <div className="space-y-1.5">
+                            <label htmlFor="bag-slot" className="block text-xs font-semibold text-slate-700">
+                              Preferred Slot
+                            </label>
+                            <select
+                              id="bag-slot"
+                              value={pickupSlot}
+                              onChange={(e) => setPickupSlot(e.target.value as PickupSlot)}
+                              className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm bg-white outline-none"
+                            >
+                              {PICKUP_SLOTS.map((slot) => (
+                                <option key={slot} value={slot}>
+                                  {slot}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 text-xs text-slate-800">
+                            <span className="font-semibold">Payment Mode:</span> {PAYMENT_MODE_LABEL}
+                          </div>
+
+                          <button
+                            type="submit"
+                            data-testid="confirm-booking-btn"
+                            className="w-full py-3.5 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                          >
+                            <span>Confirm Booking</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+                        </form>
+                      )}
                     </>
                   ) : (
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
@@ -595,7 +659,7 @@ export function BagDrawer() {
                         }}
                         className="w-full h-9 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                       >
-                        Browse More Outfits
+                        Browse More Menus
                       </button>
                     </div>
                   )}

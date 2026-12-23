@@ -104,7 +104,7 @@ export function ManagerPinModal() {
             key={shakeCount}
             role="dialog"
             aria-modal="true"
-            aria-label="Shankar Mall Manager PIN Entry"
+            aria-label="Catering Manager PIN Entry"
             initial={{ opacity: 0, scale: 0.92, y: 14 }}
             animate={
               shakeCount > 0
@@ -127,7 +127,7 @@ export function ManagerPinModal() {
                 </span>
                 <div>
                   <h2 className="font-display text-base font-bold leading-tight">
-                    Shankar Mall Access
+                    Manager Portal Access
                   </h2>
                   <p className="text-[11px] text-white/75">Enter 5-digit PIN</p>
                 </div>

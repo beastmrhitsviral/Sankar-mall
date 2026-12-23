@@ -35,6 +35,9 @@ export interface OrderReadyEmailPayload {
   subject: string;
   text: string;
   statusTrigger: 'Packing' | 'Ready';
+  emailType?: 'order_ready' | 'booking_confirmation';
+  eventAddress?: string;
+  customerPhone?: string;
 }
 
 export interface SimulatedEmailLogEntry {
@@ -233,6 +236,71 @@ export function buildOrderReadyEmailPayload(params: {
     subject,
     text,
     statusTrigger,
+  };
+}
+
+export function buildBookingConfirmationEmailPayload(params: {
+  booking: BookingRecord;
+  config: MallLiveConfig;
+  eventAddress: string;
+  customerPhone: string;
+}): OrderReadyEmailPayload {
+  const { booking, config, eventAddress, customerPhone } = params;
+  const displayOrderId = booking.id.replace(/^#/, '');
+  const mallName = config.mallName.trim() || 'Shankar Mall';
+  const mallAddress = config.mallAddress.trim() || booking.branch;
+  const mallPhone = config.mallPhone.trim() || 'Contact catering desk';
+  const cleanEventAddress = eventAddress.trim() || mallAddress;
+  const cleanCustomerPhone = customerPhone.trim();
+
+  const itemLines = booking.items.map(
+    (item) =>
+      `- ${item.name} (${item.variant}) x${item.quantity} = Rs. ${item.price * item.quantity}`
+  );
+
+  const subject = `Your catering booking is confirmed at ${mallName}`;
+  const text = [
+    `Hello ${booking.customerName},`,
+    ``,
+    `Your catering booking (#${displayOrderId}) has been received!`,
+    `Booking Code: ${booking.pickupCode}`,
+    `Event Address: ${cleanEventAddress}`,
+    `Phone Number: ${cleanCustomerPhone}`,
+    `Email: ${(booking.customerEmail || '').trim()}`,
+    ``,
+    `Selected Catering Packages & Live Counters:`,
+    ...itemLines,
+    ``,
+    `Total Amount: Rs. ${booking.subtotal}`,
+    ``,
+    `You'll receive a confirmation call from the catering team shortly.`,
+    `For help, contact: ${mallPhone}`,
+  ].join('\n');
+
+  return {
+    orderId: displayOrderId,
+    pickupCode: booking.pickupCode,
+    customerName: booking.customerName,
+    customerEmail: (booking.customerEmail || '').trim(),
+    branch: booking.branch,
+    pickupSlot: booking.pickupSlot,
+    items: booking.items.map((item) => ({
+      name: item.name,
+      variant: item.variant,
+      quantity: item.quantity,
+      price: item.price,
+    })),
+    subtotal: booking.subtotal,
+    mallName,
+    mallPhone,
+    mallEmail: config.mallEmail.trim(),
+    mallAddress,
+    subject,
+    text,
+    statusTrigger: 'Ready',
+    emailType: 'booking_confirmation',
+    eventAddress: cleanEventAddress,
+    customerPhone: cleanCustomerPhone,
   };
 }
 

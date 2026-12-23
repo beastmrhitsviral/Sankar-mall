@@ -30,15 +30,15 @@ export function CategoryPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200">
         <div className="space-y-1.5">
           <p className="text-xs font-semibold text-[#1E3A8A]">
-            {section ? 'Clothing Section' : 'All Fashion Wings'} · {siteSettings.mallName}
+            {section ? 'Catering Menu' : 'All Catering Categories'} · {siteSettings.mallName}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
-            {section ? section.name : 'Complete Fashion Catalog'}
+            {section ? section.name : 'Complete Catering Menu'}
           </h1>
           <p className="text-sm text-slate-600 max-w-2xl">
             {section
               ? section.description
-              : 'Pick your exact size across every clothing section and reserve with a 4-digit Express Pickup Code.'}
+              : 'Pick your exact plate tier or guest count across every catering category and reserve with a 4-digit Booking Code.'}
           </p>
         </div>
 
@@ -89,16 +89,16 @@ export function CategoryPage() {
       {filteredProducts.length === 0 ? (
         <div className="py-16 text-center border border-slate-200 rounded-2xl bg-slate-50">
           <p className="font-display text-lg font-semibold text-slate-900">
-            No outfits found in this section
+            No catering packages found in this category
           </p>
           <p className="text-sm text-slate-500 mt-1">
-            Browse all fashion wings to explore available styles and sizes.
+            Browse all catering categories to explore available menus and live counters.
           </p>
           <AnimatedLink
             to="/category/all"
             className="inline-block mt-4 px-5 py-2.5 rounded-lg bg-[#1E3A8A] text-white text-sm font-semibold"
           >
-            Browse All Clothing
+            Browse All Menus
           </AnimatedLink>
         </div>
       ) : (

@@ -14,10 +14,10 @@ import {
 } from './catalogSync';
 import { SEEDED_PRODUCTS } from './catalog';
 
-test('SEEDED_PRODUCTS contains 20 clothing items with unique images and size-wise pricing', () => {
-  assert.equal(SEEDED_PRODUCTS.length, 20);
+test('SEEDED_PRODUCTS contains 8 catering packages with unique food images and package-tier pricing', () => {
+  assert.equal(SEEDED_PRODUCTS.length, 8);
   const uniqueImages = new Set(SEEDED_PRODUCTS.map((p) => p.image));
-  assert.equal(uniqueImages.size, 20);
+  assert.equal(uniqueImages.size, 8);
   for (const product of SEEDED_PRODUCTS) {
     const sizes = getProductSizes(product);
     assert.ok(sizes.length >= 1);
@@ -84,7 +84,7 @@ test('sanitizeCustomProductPayload enforces blueprint bounds, valid sectionSlug,
       inStock: true,
       trending: true,
       image:
-        'https://plus.unsplash.com/premium_photo-1682092039530-584ae1d9da7f?auto=format&fit=crop&w=800&q=80',
+        'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=800&q=82',
       description: 'D'.repeat(800),
       aisleLocation: 'Ground Floor · Ethnic Wing',
       highlights: [],

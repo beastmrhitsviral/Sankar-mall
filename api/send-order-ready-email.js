@@ -171,30 +171,65 @@ export default async function handler(req, res) {
       });
     }
 
-    const subject = sanitizeHeader(`Your product is ready for pickup at ${mallName}`, 180);
+    const isBookingConfirmation = body.emailType === 'booking_confirmation';
+    const eventAddress =
+      typeof body.eventAddress === 'string' && body.eventAddress.trim()
+        ? sanitizeHeader(body.eventAddress, 320)
+        : mallAddress;
+    const customerPhone =
+      typeof body.customerPhone === 'string' && body.customerPhone.trim()
+        ? sanitizeHeader(body.customerPhone, 30)
+        : '';
+
+    const subject = sanitizeHeader(
+      isBookingConfirmation
+        ? `Your catering booking is confirmed at ${mallName}`
+        : `Your product is ready for pickup at ${mallName}`,
+      180
+    );
     const itemTextLines = items.map(
       (item) =>
-        `- ${item.name} (Size: ${item.variant}) x${item.quantity} = Rs. ${item.price * item.quantity}`
+        `- ${item.name} (${isBookingConfirmation ? 'Package' : 'Size'}: ${item.variant}) x${item.quantity} = Rs. ${item.price * item.quantity}`
     );
-    const plainText = [
-      `Hello ${customerName},`,
-      '',
-      `Your order (#${orderId}) is packed and ready for pickup at ${mallName}.`,
-      pickupCode ? `Express Pickup PIN: ${pickupCode}` : '',
-      `Pickup Window: ${pickupSlot}`,
-      '',
-      'Order Summary:',
-      ...itemTextLines,
-      '',
-      `Total Payable at Counter: Rs. ${subtotal}`,
-      '',
-      `Pickup Address: ${mallAddress}`,
-      `For directions or help, contact: ${mallPhone}`,
-      '',
-      `Thank you for shopping at ${mallName}!`,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const plainText = isBookingConfirmation
+      ? [
+          `Hello ${customerName},`,
+          '',
+          `Your catering booking (#${orderId}) has been received at ${mallName}!`,
+          pickupCode ? `Booking Code: ${pickupCode}` : '',
+          `Event Address: ${eventAddress}`,
+          customerPhone ? `Phone Number: ${customerPhone}` : '',
+          `Email: ${customerEmail}`,
+          '',
+          'Selected Catering Packages & Live Counters:',
+          ...itemTextLines,
+          '',
+          `Total Amount: Rs. ${subtotal}`,
+          '',
+          `You'll receive a confirmation call from the catering team shortly.`,
+          `For help, contact: ${mallPhone}`,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : [
+          `Hello ${customerName},`,
+          '',
+          `Your order (#${orderId}) is packed and ready for pickup at ${mallName}.`,
+          pickupCode ? `Express Pickup PIN: ${pickupCode}` : '',
+          `Pickup Window: ${pickupSlot}`,
+          '',
+          'Order Summary:',
+          ...itemTextLines,
+          '',
+          `Total Payable at Counter: Rs. ${subtotal}`,
+          '',
+          `Pickup Address: ${mallAddress}`,
+          `For directions or help, contact: ${mallPhone}`,
+          '',
+          `Thank you for shopping at ${mallName}!`,
+        ]
+          .filter(Boolean)
+          .join('\n');
 
     const itemHtmlRows = items
       .map(
@@ -202,7 +237,7 @@ export default async function handler(req, res) {
         <tr>
           <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:14px;">
             <strong>${escapeHtml(item.name)}</strong><br/>
-            <span style="color:#475569;font-size:12px;">Size: ${escapeHtml(item.variant)} &middot; Qty: ${item.quantity}</span>
+            <span style="color:#475569;font-size:12px;">${isBookingConfirmation ? 'Package' : 'Size'}: ${escapeHtml(item.variant)} &middot; Qty: ${item.quantity}</span>
           </td>
           <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:14px;text-align:right;font-family:monospace;">
             Rs. ${item.price * item.quantity}
@@ -219,7 +254,11 @@ export default async function handler(req, res) {
               ${escapeHtml(mallName)}
             </p>
             <h1 style="margin:6px 0 0;font-size:20px;line-height:1.3;">
-              Your order is packed &amp; ready for pickup!
+              ${
+                isBookingConfirmation
+                  ? 'Your Catering Has Been Booked!'
+                  : 'Your order is packed &amp; ready for pickup!'
+              }
             </h1>
           </div>
           <div style="padding:24px;">
@@ -227,12 +266,16 @@ export default async function handler(req, res) {
               Hello <strong>${escapeHtml(customerName)}</strong>,
             </p>
             <p style="margin:0 0 18px;color:#334155;font-size:14px;line-height:1.6;">
-              Your order (<strong>#${escapeHtml(orderId)}</strong>) is packed and ready for collection at our Express Counter.
+              ${
+                isBookingConfirmation
+                  ? `Your catering booking (<strong>#${escapeHtml(orderId)}</strong>) has been received. You'll receive a confirmation call from the catering team shortly.`
+                  : `Your order (<strong>#${escapeHtml(orderId)}</strong>) is packed and ready for collection at our Express Counter.`
+              }
             </p>
             ${
               pickupCode
                 ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px 16px;margin-bottom:18px;">
-                    <p style="margin:0;font-size:11px;color:#1E3A8A;text-transform:uppercase;font-weight:700;letter-spacing:0.05em;">Pickup PIN</p>
+                    <p style="margin:0;font-size:11px;color:#1E3A8A;text-transform:uppercase;font-weight:700;letter-spacing:0.05em;">${isBookingConfirmation ? 'Booking Code' : 'Pickup PIN'}</p>
                     <p style="margin:4px 0 0;font-size:24px;font-weight:800;font-family:monospace;color:#0f172a;letter-spacing:0.16em;">${escapeHtml(pickupCode)}</p>
                   </div>`
                 : ''
@@ -240,14 +283,20 @@ export default async function handler(req, res) {
             <table style="width:100%;border-collapse:collapse;margin-bottom:16px;">
               ${itemHtmlRows}
               <tr>
-                <td style="padding:10px;font-size:14px;font-weight:700;color:#0f172a;">Total Payable at Counter</td>
+                <td style="padding:10px;font-size:14px;font-weight:700;color:#0f172a;">${isBookingConfirmation ? 'Total Amount' : 'Total Payable at Counter'}</td>
                 <td style="padding:10px;font-size:15px;font-weight:700;color:#1E3A8A;text-align:right;font-family:monospace;">Rs. ${subtotal}</td>
               </tr>
             </table>
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;font-size:13px;color:#334155;line-height:1.6;">
-              <p style="margin:0 0 6px;"><strong>Pickup Window:</strong> ${escapeHtml(pickupSlot)}</p>
-              <p style="margin:0 0 6px;"><strong>Address:</strong> ${escapeHtml(mallAddress)}</p>
-              <p style="margin:0;"><strong>Directions / Help:</strong> ${escapeHtml(mallPhone)}</p>
+              ${
+                isBookingConfirmation
+                  ? `<p style="margin:0 0 6px;"><strong>Event Address:</strong> ${escapeHtml(eventAddress)}</p>
+                     ${customerPhone ? `<p style="margin:0 0 6px;"><strong>Phone Number:</strong> ${escapeHtml(customerPhone)}</p>` : ''}
+                     <p style="margin:0;"><strong>Email:</strong> ${escapeHtml(customerEmail)}</p>`
+                  : `<p style="margin:0 0 6px;"><strong>Pickup Window:</strong> ${escapeHtml(pickupSlot)}</p>
+                     <p style="margin:0 0 6px;"><strong>Address:</strong> ${escapeHtml(mallAddress)}</p>
+                     <p style="margin:0;"><strong>Directions / Help:</strong> ${escapeHtml(mallPhone)}</p>`
+              }
             </div>
           </div>
         </div>

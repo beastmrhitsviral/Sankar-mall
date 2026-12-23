@@ -81,10 +81,10 @@ export function AdminPage() {
           </div>
           <div>
             <h1 className="font-display text-2xl font-bold text-slate-900">
-              Staff Express Counter
+              Catering Kitchen Desk
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Enter your counter or manager PIN to view orders and update packing status.
+              Enter your staff or manager PIN to view bookings and update preparation status.
             </p>
           </div>
 
@@ -117,7 +117,7 @@ export function AdminPage() {
               type="submit"
               className="w-full h-11 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white font-semibold text-sm transition-colors cursor-pointer"
             >
-              Unlock Counter Dashboard
+              Unlock Kitchen Dashboard
             </button>
           </form>
         </div>
@@ -133,7 +133,7 @@ export function AdminPage() {
             {siteSettings.mallName} · Hirapur &amp; Rangatand
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
-            Express Counter Dispatch Board
+            Catering Dispatch Board
           </h1>
         </div>
 
@@ -143,7 +143,7 @@ export function AdminPage() {
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
-          <span>Lock Counter</span>
+          <span>Lock Desk</span>
         </button>
       </div>
 
@@ -179,8 +179,8 @@ export function AdminPage() {
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 rounded-xl w-fit">
         {(
           [
-            { id: 'reservations', label: `Pickup Reservations (${bookings.length})` },
-            { id: 'manage-products', label: 'Manage Products' },
+            { id: 'reservations', label: `Bookings (${bookings.length})` },
+            { id: 'manage-products', label: 'Manage Menus' },
             { id: 'live-deals', label: `Live Deals (${liveDeals.length})` },
           ] as { id: AdminTab; label: string }[]
         ).map((tab) => {

@@ -230,7 +230,7 @@ export function DealProductCard({
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                   className="pointer-events-none absolute -top-2 right-0 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-sm whitespace-nowrap z-10"
                 >
-                  +1 Reserved!
+                  +1 Added!
                 </motion.span>
               )}
             </AnimatePresence>
@@ -244,7 +244,7 @@ export function DealProductCard({
                 e.stopPropagation();
                 onReserve(deal);
               }}
-              aria-label={`Reserve ${deal.title}`}
+              aria-label={`Add ${deal.title} to cart`}
               className={`relative overflow-hidden inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 isAdded
                   ? 'bg-emerald-600 text-white'
@@ -260,12 +260,12 @@ export function DealProductCard({
               {isAdded ? (
                 <>
                   <Check className="w-3.5 h-3.5 relative" />
-                  <span className="relative">Reserved</span>
+                  <span className="relative">Added</span>
                 </>
               ) : (
                 <>
                   <Plus className="w-3.5 h-3.5 relative" />
-                  <span className="relative">Reserve</span>
+                  <span className="relative">Add to Cart</span>
                 </>
               )}
             </motion.button>

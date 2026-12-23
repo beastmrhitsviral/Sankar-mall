@@ -55,7 +55,7 @@ export function SearchPage() {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-14 space-y-6">
       <section className="space-y-3.5 relative">
-        <h1 className="sr-only">Search {siteSettings.mallName} Clothing Catalog</h1>
+        <h1 className="sr-only">Search {siteSettings.mallName} Catering Menu</h1>
 
         <motion.div
           initial={{ opacity: 0, scale: 0.9, y: -22 }}
@@ -66,7 +66,7 @@ export function SearchPage() {
           <form
             onSubmit={handleSubmit}
             role="search"
-            aria-label="Full fashion catalog search"
+            aria-label="Full catering menu search"
             className="w-full"
           >
             <div className="flex flex-col sm:flex-row items-stretch gap-2.5 p-2 rounded-2xl bg-white border-2 border-slate-200 focus-within:border-[#1E3A8A] shadow-sm transition-colors">
@@ -78,8 +78,8 @@ export function SearchPage() {
                   enterKeyHint="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search shirts, sarees, kurtis, jeans, kids wear, jackets..."
-                  aria-label="Search clothing items"
+                  placeholder="Search biryani, chaat counter, tandoor, dosa, thali, wedding buffet..."
+                  aria-label="Search catering packages and counters"
                   className="w-full h-12 sm:h-13 pl-11 pr-10 bg-transparent text-base sm:text-lg text-slate-900 placeholder:text-slate-400 outline-none"
                 />
                 {query && (
@@ -111,7 +111,7 @@ export function SearchPage() {
             {query.trim().length > 0 && (
               <motion.div
                 role="region"
-                aria-label="Matching outfits"
+                aria-label="Matching catering packages"
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
@@ -120,7 +120,7 @@ export function SearchPage() {
               >
                 <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-700">
-                    Matching Styles ({relatableMatches.length})
+                    Matching Packages ({relatableMatches.length})
                   </span>
                   {relatableMatches.length > 0 && (
                     <button
@@ -130,7 +130,7 @@ export function SearchPage() {
                       }
                       className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A8A] hover:underline cursor-pointer"
                     >
-                      <span>See all outfits</span>
+                      <span>See all packages</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -138,7 +138,7 @@ export function SearchPage() {
 
                 {relatableMatches.length === 0 ? (
                   <div className="p-4 text-xs sm:text-sm text-slate-500">
-                    No direct matches for &ldquo;{query.trim()}&rdquo;. Try tapping a clothing section below.
+                    No direct matches for &ldquo;{query.trim()}&rdquo;. Try tapping a catering category below.
                   </div>
                 ) : (
                   <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
@@ -190,6 +190,13 @@ export function SearchPage() {
           transition={{ duration: 0.2, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
           className="flex flex-wrap items-center gap-2"
         >
+          <button
+            type="button"
+            onClick={() => animatedNavigate('/category/all')}
+            className="px-3.5 py-1.5 rounded-full bg-[#1E3A8A] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+          >
+            All
+          </button>
           {SECTIONS.map((s) => (
             <button
               key={s.slug}
@@ -214,8 +221,8 @@ export function SearchPage() {
         <div className="flex items-center justify-between gap-4">
           <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
             {query.trim()
-              ? `Matching Styles (${showcaseProducts.length})`
-              : 'Popular Fashion Picks'}
+              ? `Matching Packages (${showcaseProducts.length})`
+              : 'Popular Catering Picks'}
           </h2>
           {query.trim() && showcaseProducts.length > 0 && (
             <button
@@ -234,10 +241,10 @@ export function SearchPage() {
         {showcaseProducts.length === 0 ? (
           <div className="py-12 text-center rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
             <p className="font-display text-base font-semibold text-slate-900">
-              No outfits matched &ldquo;{query}&rdquo;
+              No packages matched &ldquo;{query}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-slate-500">
-              Try searching a clothing keyword or tap a section above.
+              Try searching a dish or counter keyword, or tap a category above.
             </p>
           </div>
         ) : (

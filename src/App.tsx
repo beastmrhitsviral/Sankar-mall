@@ -26,6 +26,9 @@ const OrdersPage = lazy(() =>
 const TrackOrderPage = lazy(() =>
   import('./pages/TrackOrderPage').then((m) => ({ default: m.TrackOrderPage }))
 );
+const BookingStepsPage = lazy(() =>
+  import('./pages/BookingStepsPage').then((m) => ({ default: m.BookingStepsPage }))
+);
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
@@ -87,6 +90,7 @@ function AnimatedRoutesShell() {
           <Route path="/product/:slug" element={<ProductDetailPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/track-order" element={<TrackOrderPage />} />
+          <Route path="/booking-steps" element={<BookingStepsPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/manager" element={<ManagerPortalPage />} />
           <Route path="/about" element={<AboutPage />} />

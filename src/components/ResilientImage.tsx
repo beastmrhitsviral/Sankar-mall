@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { UtensilsCrossed } from 'lucide-react';
 
 interface ResilientImageProps {
   src: string;
@@ -71,7 +71,7 @@ export function ResilientImage({
         role="img"
         aria-label={alt}
       >
-        <ShoppingBag className={compactFallback ? 'w-6 h-6 text-[#1E3A8A]/50' : 'w-7 h-7 text-[#1E3A8A]/50 mb-2'} />
+        <UtensilsCrossed className={compactFallback ? 'w-6 h-6 text-amber-700/60' : 'w-7 h-7 text-amber-700/60 mb-2'} />
         {!compactFallback && (
           <span className="text-xs font-medium text-slate-600 line-clamp-2">
             {fallbackTitle || alt}

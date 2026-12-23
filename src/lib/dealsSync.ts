@@ -82,18 +82,18 @@ export function computeOriginalMrpFromDiscount(offerPrice: number, discountPct: 
 export function defaultSectionFallbackImage(sectionSlug: SectionSlug): string {
   switch (normalizeSectionSlug(sectionSlug)) {
     case 'womens-ethnic-sarees':
-      return 'https://plus.unsplash.com/premium_photo-1682092039530-584ae1d9da7f?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=800&q=82';
     case 'womens-western':
-      return 'https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=82';
     case 'denim-trousers':
-      return 'https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=82';
     case 'kids-fashion':
-      return 'https://images.unsplash.com/photo-1707373233231-6ad0db3ed54f?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1606491956689-2ea866880c84?auto=format&fit=crop&w=800&q=82';
     case 'festive-winter':
-      return 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?auto=format&fit=crop&w=800&q=82';
     case 'mens-casual-formal':
     default:
-      return 'https://images.unsplash.com/photo-1580657018950-c7f7d6a6d990?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=800&q=82';
   }
 }
 
@@ -152,7 +152,7 @@ export function sanitizeLiveDealPayload(
 
   return {
     id,
-    title: clampStr(deal.title, 'Flash Fashion Deal', DEAL_LIMITS.titleMaxLength),
+    title: clampStr(deal.title, 'Catering Live Deal', DEAL_LIMITS.titleMaxLength),
     offerPrice,
     originalMrp,
     discountPct,
@@ -174,7 +174,7 @@ export function dealToReservableProduct(deal: LiveDeal, allProducts: Product[]):
     ? allProducts.find((p) => p.id === deal.linkedProductId)
     : undefined;
 
-  const chosenSize = deal.dealSize?.trim() || linked?.variants?.[0] || 'Free Size';
+  const chosenSize = deal.dealSize?.trim() || linked?.variants?.[0] || '100 Plates';
 
   if (linked) {
     return {
@@ -201,11 +201,11 @@ export function dealToReservableProduct(deal: LiveDeal, allProducts: Product[]):
     id: `deal-${deal.id}`,
     slug: `deal-${deal.id}`,
     name: deal.title,
-    brand: 'Shankar Mall Flash Deal',
+    brand: 'Royal Feast Live Deal',
     sectionSlug: normalizeSectionSlug(deal.linkedSectionSlug),
     price: deal.offerPrice,
     mrp: Math.max(deal.offerPrice, deal.originalMrp),
-    unit: deal.badgeText || 'Flash Offer',
+    unit: deal.badgeText || 'Live Deal',
     variants: [chosenSize],
     sizes: [
       {
@@ -218,9 +218,9 @@ export function dealToReservableProduct(deal: LiveDeal, allProducts: Product[]):
     inStock: true,
     trending: true,
     image: deal.image || defaultSectionFallbackImage(deal.linkedSectionSlug),
-    description: `${deal.title} — limited-time Click & Collect offer at Shankar Mall Dhanbad.`,
-    aisleLocation: 'Express Fashion Counter',
-    highlights: ['Limited-time flash offer', 'Pay at Express Counter'],
+    description: `${deal.title} — limited-slot live catering package & food counter offer.`,
+    aisleLocation: 'Live Catering Counter',
+    highlights: ['Limited-date catering offer', 'Instant slot reservation'],
   };
 }
 

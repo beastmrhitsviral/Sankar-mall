@@ -56,11 +56,17 @@ import { testConnection } from '../lib/firebase';
 import {
   MallLiveConfig,
   SimulatedEmailLogEntry,
+  buildBookingConfirmationEmailPayload,
   buildOrderReadyEmailPayload,
   loadSimulatedEmailLogs,
   resolveMallLiveConfig,
   saveSimulatedEmailLogs,
 } from '../lib/mallConfig';
+import {
+  buildOwnerDispatchPayload,
+  dispatchBookingToOwnerPhone,
+  saveLocalBookingContactDetails,
+} from '../lib/ownerDispatch';
 import {
   createBookingInFirestore,
   deleteCustomProductFromFirestore,
@@ -185,6 +191,7 @@ interface StoreContextValue {
     customerName: string;
     customerEmail: string;
     phone?: string;
+    eventAddress?: string;
     branch: BranchName;
     pickupSlot: PickupSlot;
   }) => StandardBooking;
@@ -726,11 +733,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setBag([]);
   }, []);
 
+  const appendEmailLog = useCallback((entry: SimulatedEmailLogEntry) => {
+    setSimulatedEmailLogs((prev) => {
+      const next = [entry, ...prev].slice(0, 50);
+      saveSimulatedEmailLogs(next);
+      return next;
+    });
+  }, []);
+
   const submitStandardBooking = useCallback(
     (params: {
       customerName: string;
       customerEmail: string;
       phone?: string;
+      eventAddress?: string;
       branch: BranchName;
       pickupSlot: PickupSlot;
     }) => {
@@ -742,14 +758,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...(cloudBookings ?? []).map((b) => b.pickupCode || b.id),
         ...localBookings.map((b) => b.pickupCode || b.id),
       ];
+      const { eventAddress = '', ...bookingParams } = params;
       const record = storeCreateStandardBooking(
         {
-          ...params,
+          ...bookingParams,
           items: itemsToOrder,
         },
         undefined,
         existingCodes
       );
+      if (eventAddress.trim() || params.phone?.trim()) {
+        saveLocalBookingContactDetails(record.id, {
+          eventAddress: eventAddress.trim(),
+          customerEmail: params.customerEmail,
+          customerPhone: params.phone?.trim() || '',
+        });
+      }
       setLocalBookings(loadBookings());
       setDeviceOrderIds(loadDeviceOrderIds());
       // Keep items in the cart and mark the ordered items as "Order Placed"
@@ -771,18 +795,90 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         .finally(() => {
           setInFlightBookingIds((prev) => prev.filter((id) => id !== record.id));
         });
+
+      // Prepare single-owner phone dispatch (standby while ENABLE_OWNER_PHONE_DISPATCH is false)
+      const ownerPayload = buildOwnerDispatchPayload({
+        booking: record,
+        eventAddress: eventAddress.trim(),
+        customerEmail: params.customerEmail,
+        customerPhone: params.phone?.trim() || '',
+      });
+      const dispatchOutcome = dispatchBookingToOwnerPhone(ownerPayload);
+      if (dispatchOutcome.mode === 'standby') {
+        console.info('[Catering Owner Phone Dispatch - Standby]', {
+          orderId: ownerPayload.orderId,
+          message: dispatchOutcome.message,
+        });
+      }
+
+      // Trigger immediate booking confirmation email via existing Gmail/email flow
+      const email = (record.customerEmail || '').trim();
+      if (email) {
+        const config = resolveMallLiveConfig(latestRef.current.siteSettings);
+        const emailPayload = buildBookingConfirmationEmailPayload({
+          booking: record,
+          config,
+          eventAddress: eventAddress.trim(),
+          customerPhone: params.phone?.trim() || '',
+        });
+        const nowIso = new Date().toISOString();
+        if (!config.isLiveEmailEnabled) {
+          appendEmailLog({
+            id: `sim-book-${Date.now()}-${record.pickupCode}`,
+            orderId: record.id,
+            to: emailPayload.customerEmail,
+            subject: emailPayload.subject,
+            bodyPreview: emailPayload.text.slice(0, 220),
+            queuedAt: nowIso,
+            mode: 'simulated',
+            note: 'Simulated: Booking confirmation email queued',
+          });
+        } else {
+          void fetch('/api/send-order-ready-email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(emailPayload),
+          })
+            .then(async (response) => {
+              const result = (await response.json()) as {
+                ok?: boolean;
+                error?: string;
+                simulated?: boolean;
+              };
+              if (response.ok && result.ok) {
+                appendEmailLog({
+                  id: `live-book-${Date.now()}-${record.pickupCode}`,
+                  orderId: record.id,
+                  to: emailPayload.customerEmail,
+                  subject: emailPayload.subject,
+                  bodyPreview: emailPayload.text.slice(0, 220),
+                  queuedAt: nowIso,
+                  mode: 'live_sent',
+                  note: `Email sent to ${emailPayload.customerEmail}`,
+                });
+              } else if (!result.simulated) {
+                appendEmailLog({
+                  id: `fail-book-${Date.now()}-${record.pickupCode}`,
+                  orderId: record.id,
+                  to: emailPayload.customerEmail,
+                  subject: emailPayload.subject,
+                  bodyPreview: emailPayload.text.slice(0, 220),
+                  queuedAt: nowIso,
+                  mode: 'live_failed',
+                  note: result.error || 'Failed to send booking confirmation email.',
+                });
+              }
+            })
+            .catch(() => {
+              // Never block booking confirmation UX on background email transport error
+            });
+        }
+      }
+
       return record;
     },
-    [bag, cloudBookings, localBookings]
+    [appendEmailLog, bag, cloudBookings, localBookings]
   );
-
-  const appendEmailLog = useCallback((entry: SimulatedEmailLogEntry) => {
-    setSimulatedEmailLogs((prev) => {
-      const next = [entry, ...prev].slice(0, 50);
-      saveSimulatedEmailLogs(next);
-      return next;
-    });
-  }, []);
 
   const dispatchOrderReadyNotification = useCallback(
     async (
@@ -1276,7 +1372,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 }),
           }));
           setPublishStatus('error');
-          setPublishError(parseReadableError(err, 'Could not publish clothing updates.'));
+          setPublishError(parseReadableError(err, 'Could not publish catering menu updates.'));
         })
         .finally(() => {
           setInFlightOverrideIds((prev) => prev.filter((id) => id !== productId));
@@ -1289,15 +1385,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setPublishStatus('publishing');
     setPublishError(null);
     try {
+      const mergedSettings: SiteSettings = {
+        ...DEFAULT_SITE_SETTINGS,
+        mallName: siteSettings.mallName || DEFAULT_SITE_SETTINGS.mallName,
+        mallPhone: siteSettings.mallPhone ?? DEFAULT_SITE_SETTINGS.mallPhone,
+        mallEmail: siteSettings.mallEmail ?? DEFAULT_SITE_SETTINGS.mallEmail,
+        mallAddress: siteSettings.mallAddress ?? DEFAULT_SITE_SETTINGS.mallAddress,
+        isLiveEmailEnabled:
+          siteSettings.isLiveEmailEnabled ?? DEFAULT_SITE_SETTINGS.isLiveEmailEnabled,
+      };
       const result = await resetAndLoadClothingDemoCatalogInFirestore({
         seededProducts: SEEDED_PRODUCTS,
-        defaultSettings: DEFAULT_SITE_SETTINGS,
+        defaultSettings: mergedSettings,
         managerPin: MANAGER_PIN,
       });
       saveCustomProducts([]);
       saveProductOverrides({});
       saveLiveDeals([]);
-      const cleanSettings = storeSaveSiteSettings(DEFAULT_SITE_SETTINGS);
+      const cleanSettings = storeSaveSiteSettings(mergedSettings);
       setLocalCustomProducts([]);
       setLocalOverrides({});
       setLocalLiveDeals([]);
@@ -1311,11 +1416,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return result;
     } catch (err) {
       setPublishStatus('error');
-      const msg = parseReadableError(err, 'Could not reset clothing catalog in Firestore.');
+      const msg = parseReadableError(err, 'Could not sync catering packages in Firestore.');
       setPublishError(msg);
       throw new Error(msg);
     }
-  }, [updatePending]);
+  }, [siteSettings, updatePending]);
 
   const updateSiteSettings = useCallback(
     (settings: SiteSettings) => {

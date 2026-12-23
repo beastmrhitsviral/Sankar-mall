@@ -161,7 +161,7 @@ export function ManageOrderCard({
                     {item.name}
                   </p>
                   <p className="text-[11px] sm:text-xs text-slate-600">
-                    Size:{' '}
+                    Package:{' '}
                     <span className="font-mono font-bold text-[#1E3A8A]">
                       {item.variant}
                     </span>

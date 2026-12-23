@@ -336,10 +336,10 @@ export function LiveDealsManagerPanel() {
             )}
           </div>
 
-          {/* Interactive Clothing Chooser */}
+          {/* Interactive Catering Package Chooser */}
           <div className="space-y-1 sm:col-span-2 lg:col-span-2">
             <span className="block text-xs font-semibold text-slate-700">
-              Choose Clothing Item (Optional)
+              Choose Catering Package (Optional)
             </span>
             <button
               type="button"
@@ -348,7 +348,7 @@ export function LiveDealsManagerPanel() {
                 setPickerSection('all');
                 setProductPickerOpen(true);
               }}
-              aria-label="Choose clothing product for deal"
+              aria-label="Choose catering package for deal"
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 hover:border-[#1E3A8A] bg-slate-50/70 hover:bg-blue-50/40 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
             >
               {selectedProduct ? (
@@ -374,10 +374,10 @@ export function LiveDealsManagerPanel() {
                   </span>
                   <span>
                     <span className="block text-xs sm:text-sm font-semibold text-slate-800">
-                      Tap to choose outfit from catalog
+                      Tap to choose package from menu
                     </span>
                     <span className="block text-[11px] text-slate-500">
-                      Auto-fills name, size price, MRP, and garment image
+                      Auto-fills name, plate price, MRP, and food image
                     </span>
                   </span>
                 </span>
@@ -387,7 +387,7 @@ export function LiveDealsManagerPanel() {
 
             {selectedProductSizes.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-                <span className="text-[11px] font-semibold text-slate-500 mr-1">Deal Size:</span>
+                <span className="text-[11px] font-semibold text-slate-500 mr-1">Deal Tier:</span>
                 {selectedProductSizes.map((sz) => (
                   <button
                     key={sz.size}
@@ -414,7 +414,7 @@ export function LiveDealsManagerPanel() {
 
           <div className="space-y-1">
             <label htmlFor="deal-section" className="block text-xs font-semibold text-slate-700">
-              Clothing Section
+              Catering Category
             </label>
             <select
               id="deal-section"
@@ -441,7 +441,7 @@ export function LiveDealsManagerPanel() {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Royal Oxford Slim Cotton Shirt Weekend Flash"
+              placeholder="e.g., Royal Wedding Buffet — Free Chaat Counter"
               className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
             />
           </div>
@@ -549,7 +549,7 @@ export function LiveDealsManagerPanel() {
                 type="url"
                 value={promoVideoUrl}
                 onChange={(e) => setPromoVideoUrl(e.target.value)}
-                placeholder="https://example.com/lookbook.mp4"
+                placeholder="https://example.com/catering-reel.mp4"
                 className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
               />
             </div>
@@ -579,7 +579,7 @@ export function LiveDealsManagerPanel() {
                 onChange={(e) => setActive(e.target.checked)}
                 className="w-4 h-4 accent-[#1E3A8A] rounded cursor-pointer"
               />
-              <span>Publish Live Immediately on Storefront</span>
+              <span>Publish Live Immediately on Website</span>
             </label>
 
             <motion.button
@@ -602,7 +602,7 @@ export function LiveDealsManagerPanel() {
             No Live Deals created yet
           </p>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Click &ldquo;+ Create Live Deal&rdquo; to launch a flash fashion offer directly on the homepage.
+            Click &ldquo;+ Create Live Deal&rdquo; to launch a live catering feast offer directly on the homepage.
           </p>
         </div>
       ) : (
@@ -642,7 +642,7 @@ export function LiveDealsManagerPanel() {
                       </span>
                       {deal.dealSize && (
                         <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-mono font-semibold">
-                          Size {deal.dealSize}
+                          {deal.dealSize}
                         </span>
                       )}
                       {deal.promoVideoUrl && (
@@ -734,7 +734,7 @@ export function LiveDealsManagerPanel() {
         </div>
       )}
 
-      {/* Clothing Chooser Modal */}
+      {/* Catering Package Chooser Modal */}
       <AnimatePresence>
         {isProductPickerOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -750,7 +750,7 @@ export function LiveDealsManagerPanel() {
             <motion.div
               role="dialog"
               aria-modal="true"
-              aria-label="Choose Clothing Product for Live Deal"
+              aria-label="Choose Catering Package for Live Deal"
               initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
@@ -760,16 +760,16 @@ export function LiveDealsManagerPanel() {
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display text-base sm:text-lg font-bold text-slate-900">
-                    Choose an Outfit for This Deal
+                    Choose a Catering Package
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Tap any garment below to load its name, size price, MRP, and photo.
+                    Tap any package below to load its name, plate price, MRP, and photo.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setProductPickerOpen(false)}
-                  aria-label="Close product chooser"
+                  aria-label="Close package chooser"
                   className="w-8 h-8 rounded-lg hover:bg-slate-100 inline-flex items-center justify-center text-slate-500 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -784,18 +784,18 @@ export function LiveDealsManagerPanel() {
                       type="text"
                       value={pickerSearch}
                       onChange={(e) => setPickerSearch(e.target.value)}
-                      placeholder="Search outfit name or brand..."
-                      aria-label="Search clothing items to link"
+                      placeholder="Search package name or dish..."
+                      aria-label="Search catering packages to link"
                       className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-300 bg-white text-sm outline-none focus:border-[#1E3A8A]"
                     />
                   </div>
                   <select
-                    aria-label="Filter clothing chooser by section"
+                    aria-label="Filter catering chooser by category"
                     value={pickerSection}
                     onChange={(e) => setPickerSection(e.target.value as 'all' | SectionSlug)}
                     className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm outline-none focus:border-[#1E3A8A]"
                   >
-                    <option value="all">All 6 Sections</option>
+                    <option value="all">All</option>
                     {SECTIONS.map((s) => (
                       <option key={s.slug} value={s.slug}>
                         {s.name}
@@ -810,7 +810,7 @@ export function LiveDealsManagerPanel() {
                     onClick={() => handleSelectProduct(null)}
                     className="text-xs font-semibold text-[#1E3A8A] hover:underline cursor-pointer"
                   >
-                    Clear linked product (use custom category deal)
+                    Clear linked package (use custom category deal)
                   </button>
                 )}
               </div>
@@ -818,7 +818,7 @@ export function LiveDealsManagerPanel() {
               <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
                 {pickerProducts.length === 0 ? (
                   <div className="p-8 text-center text-xs text-slate-500">
-                    No matching outfits found.
+                    No matching catering packages found.
                   </div>
                 ) : (
                   pickerProducts.map((product) => {

@@ -8,6 +8,7 @@ import {
   Edit3,
   Layers,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   X,
@@ -79,10 +80,10 @@ function SizePriceBuilder({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold text-slate-800">
-            Size &amp; Price Builder ({sizes.length} sizes)
+            Plate Tier &amp; Price Builder ({sizes.length} tiers)
           </p>
           <p className="text-[11px] text-slate-500">
-            Select sizes and set individual prices or copy one price across all sizes.
+            Select plate/guest tiers and set individual prices or copy one price across all tiers.
           </p>
         </div>
 
@@ -92,7 +93,7 @@ function SizePriceBuilder({
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-[#1E3A8A] text-[11px] font-semibold text-[#1E3A8A] cursor-pointer"
         >
           <Copy className="w-3 h-3" />
-          <span>Copy price to all sizes</span>
+          <span>Copy price to all tiers</span>
         </button>
       </div>
 
@@ -127,8 +128,8 @@ function SizePriceBuilder({
                 addCustomSize();
               }
             }}
-            placeholder="Custom size"
-            aria-label="Custom size label"
+            placeholder="Custom tier"
+            aria-label="Custom plate or guest tier label"
             className="w-24 h-7 px-2 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:border-[#1E3A8A]"
           />
           <button
@@ -215,7 +216,7 @@ function SizePriceBuilder({
                 <button
                   type="button"
                   onClick={() => onChange(sizes.filter((_, i) => i !== idx))}
-                  aria-label={`Remove size ${row.size}`}
+                  aria-label={`Remove tier ${row.size}`}
                   className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -238,7 +239,11 @@ export function ManageProductsPanel() {
     editClothingProduct,
     addProduct,
     deleteProduct,
+    resetClothingDemoCatalog,
   } = useStore();
+
+  const [isSyncingCatering, setIsSyncingCatering] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const [isPanelExpanded, setIsPanelExpanded] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -261,11 +266,11 @@ export function ManageProductsPanel() {
   const [newName, setNewName] = useState('');
   const [newBrand, setNewBrand] = useState('');
   const [newSection, setNewSection] = useState<SectionSlug>('mens-casual-formal');
-  const [newUnit, setNewUnit] = useState('100% Cotton');
+  const [newUnit, setNewUnit] = useState('Instant Slot Reserve');
   const [newSizes, setNewSizes] = useState<SizeOption[]>([
-    { size: 'M', price: 999, mrp: 1399, inStock: true },
-    { size: 'L', price: 999, mrp: 1399, inStock: true },
-    { size: 'XL', price: 1099, mrp: 1499, inStock: true },
+    { size: '40 Plates', price: 22000, mrp: 26000, inStock: true },
+    { size: '100 Plates', price: 65000, mrp: 75000, inStock: true },
+    { size: '150 Guests', price: 14500, mrp: 17500, inStock: true },
   ]);
   const [newImageDataUrl, setNewImageDataUrl] = useState('');
   const [newImageFileName, setNewImageFileName] = useState('');
@@ -400,7 +405,7 @@ export function ManageProductsPanel() {
     const sectionMeta = SECTIONS.find((s) => s.slug === newSection) || SECTIONS[0];
     if (!newName.trim() || !newBrand.trim() || newSizes.length === 0) return;
 
-    const cleanSizes = sanitizeSizesList(newSizes, 999, 1399, true);
+    const cleanSizes = sanitizeSizesList(newSizes, 14500, 17500, true);
     const primary = cleanSizes.find((s) => s.inStock) || cleanSizes[0];
 
     const created = addProduct({
@@ -409,30 +414,46 @@ export function ManageProductsPanel() {
       sectionSlug: newSection,
       price: primary.price,
       mrp: Math.max(primary.price, primary.mrp),
-      unit: newUnit.trim() || '100% Cotton',
+      unit: newUnit.trim() || 'Instant Slot Reserve',
       variants: cleanSizes.map((s) => s.size),
       sizes: cleanSizes,
       inStock: cleanSizes.some((s) => s.inStock),
       trending: true,
       image: newImageDataUrl || sectionMeta.image,
-      description: `${newName.trim()} available for Express Counter pickup at Shankar Mall.`,
-      aisleLocation: `${sectionMeta.name} · Express Fashion Wing`,
-      highlights: ['Multiple garment sizes available', 'Try & pay at Express Counter'],
+      description: `${newName.trim()} freshly prepared with live catering counter setup.`,
+      aisleLocation: `${sectionMeta.name} · Live Counter Setup`,
+      highlights: ['Multiple guest plate tiers available', 'Instant slot reservation'],
     });
 
-    setStatusBanner(`Published "${created.name}" (${cleanSizes.length} sizes) to ${sectionMeta.name}.`);
+    setStatusBanner(`Published "${created.name}" (${cleanSizes.length} packages) to ${sectionMeta.name}.`);
     setNewName('');
     setNewBrand('');
-    setNewUnit('100% Cotton');
+    setNewUnit('Instant Slot Reserve');
     setNewSizes([
-      { size: 'M', price: 999, mrp: 1399, inStock: true },
-      { size: 'L', price: 999, mrp: 1399, inStock: true },
-      { size: 'XL', price: 1099, mrp: 1499, inStock: true },
+      { size: '40 Plates', price: 22000, mrp: 26000, inStock: true },
+      { size: '100 Plates', price: 65000, mrp: 75000, inStock: true },
+      { size: '150 Guests', price: 14500, mrp: 17500, inStock: true },
     ]);
     setNewImageDataUrl('');
     setNewImageFileName('');
     setShowAddForm(false);
     window.setTimeout(() => setStatusBanner(null), 3200);
+  };
+
+  const handleSyncCateringCatalog = async () => {
+    setIsSyncingCatering(true);
+    setSyncError(null);
+    try {
+      const res = await resetClothingDemoCatalog();
+      setStatusBanner(
+        `Synced ${res.loadedCount} catering packages & live counters to Firestore (soft-deleted ${res.softDeletedCount} older items).`
+      );
+      window.setTimeout(() => setStatusBanner(null), 5000);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Failed to sync catering packages.');
+    } finally {
+      setIsSyncingCatering(false);
+    }
   };
 
 
@@ -451,10 +472,10 @@ export function ManageProductsPanel() {
           </span>
           <div>
             <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-              Clothing Inventory &amp; Size Manager ({products.length})
+              Catering Menu &amp; Plate Tier Manager ({products.length})
             </h2>
             <p className="text-xs text-slate-500">
-              Manage sizes, prices, and stock toggles synced live with Firestore.
+              Manage plate tiers, guest counts, prices, and slot availability synced live with Firestore.
             </p>
           </div>
           <ChevronDown
@@ -465,6 +486,15 @@ export function ManageProductsPanel() {
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isSyncingCatering}
+            onClick={() => void handleSyncCateringCatalog()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCatering ? 'animate-spin' : ''}`} />
+            <span>{isSyncingCatering ? 'Syncing Catering...' : 'Sync Catering Packages (8)'}</span>
+          </button>
 
           <motion.button
             type="button"
@@ -476,7 +506,7 @@ export function ManageProductsPanel() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>{showAddForm ? 'Hide Add Form' : 'Add New Clothing Item'}</span>
+            <span>{showAddForm ? 'Hide Add Form' : 'Add Catering Package'}</span>
           </motion.button>
         </div>
       </div>
@@ -485,6 +515,15 @@ export function ManageProductsPanel() {
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{statusBanner}</span>
+        </div>
+      )}
+
+      {syncError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800"
+        >
+          {syncError}
         </div>
       )}
 
@@ -500,16 +539,16 @@ export function ManageProductsPanel() {
             >
               <div className="sm:col-span-2 lg:col-span-4">
                 <h3 className="font-display text-lg font-bold text-slate-900">
-                  Add New Clothing Item
+                  Add New Catering Package
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Set per-size pricing and publish straight to Firestore.
+                  Set per-tier pricing and publish straight to Firestore.
                 </p>
               </div>
 
               <div className="space-y-1 sm:col-span-2">
                 <label htmlFor="m-name" className="block text-xs font-semibold text-slate-700">
-                  Garment Name
+                  Package / Counter Name
                 </label>
                 <input
                   id="m-name"
@@ -517,14 +556,14 @@ export function ManageProductsPanel() {
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g., Linen Mandarin Collar Kurta Shirt"
+                  placeholder="e.g., Live Chaat & Golgappa Counter"
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
                 />
               </div>
 
               <div className="space-y-1">
                 <label htmlFor="m-brand" className="block text-xs font-semibold text-slate-700">
-                  Brand / Label
+                  Kitchen / Counter Label
                 </label>
                 <input
                   id="m-brand"
@@ -532,14 +571,14 @@ export function ManageProductsPanel() {
                   required
                   value={newBrand}
                   onChange={(e) => setNewBrand(e.target.value)}
-                  placeholder="e.g., Elements Menswear"
+                  placeholder="e.g., Royal Feast"
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
                 />
               </div>
 
               <div className="space-y-1">
                 <label htmlFor="m-section" className="block text-xs font-semibold text-slate-700">
-                  Clothing Section
+                  Catering Category
                 </label>
                 <select
                   id="m-section"
@@ -557,14 +596,14 @@ export function ManageProductsPanel() {
 
               <div className="space-y-1 sm:col-span-2 lg:col-span-4">
                 <label htmlFor="m-unit" className="block text-xs font-semibold text-slate-700">
-                  Fabric / Fit Note
+                  Deal Tag / Slot Note
                 </label>
                 <input
                   id="m-unit"
                   type="text"
                   value={newUnit}
                   onChange={(e) => setNewUnit(e.target.value)}
-                  placeholder="e.g., 100% Pure Linen · Regular Fit"
+                  placeholder="e.g., Instant Slot Reserve · 2 Slots Left"
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:border-[#1E3A8A]"
                 />
               </div>
@@ -598,7 +637,7 @@ export function ManageProductsPanel() {
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Publish Clothing Item to Store</span>
+                  <span>Publish Catering Package</span>
                 </motion.button>
               </div>
             </motion.form>
@@ -628,8 +667,8 @@ export function ManageProductsPanel() {
                       setIsSearchDropdownOpen(false);
                     }
                   }}
-                  placeholder="Filter garments, brands, sizes..."
-                  aria-label="Filter clothing items"
+                  placeholder="Filter packages, counters, plates..."
+                  aria-label="Filter catering packages"
                   aria-expanded={isSearchDropdownOpen && searchQuery.trim().length > 0}
                   aria-controls="manage-products-search-suggestions"
                   autoComplete="off"
@@ -657,7 +696,7 @@ export function ManageProductsPanel() {
                   <motion.div
                     id="manage-products-search-suggestions"
                     role="region"
-                    aria-label="Matching outfits"
+                    aria-label="Matching catering packages"
                     data-testid="manage-search-suggestions"
                     initial={{ opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -667,7 +706,7 @@ export function ManageProductsPanel() {
                   >
                     <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-700">
-                        Matching Styles ({relatableMatches.length})
+                        Matching Packages ({relatableMatches.length})
                       </span>
                       <button
                         type="button"
@@ -727,12 +766,12 @@ export function ManageProductsPanel() {
               </AnimatePresence>
 
               <select
-                aria-label="Filter by clothing section"
+                aria-label="Filter by catering category"
                 value={sectionFilter}
                 onChange={(e) => setSectionFilter(e.target.value as 'all' | SectionSlug)}
                 className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm outline-none focus:border-[#1E3A8A]"
               >
-                <option value="all">All 6 Clothing Sections ({products.length})</option>
+                <option value="all">All ({products.length})</option>
                 {SECTIONS.map((s) => (
                   <option key={s.slug} value={s.slug}>
                     {s.name}
@@ -741,37 +780,37 @@ export function ManageProductsPanel() {
               </select>
 
               <select
-                aria-label="Filter by size availability"
+                aria-label="Filter by plate tier availability"
                 value={sizeFilter}
                 onChange={(e) => setSizeFilter(e.target.value)}
                 className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm outline-none focus:border-[#1E3A8A]"
               >
-                <option value="all">All Sizes Available</option>
+                <option value="all">All Plate Tiers</option>
                 {availableSizesInCatalog.map((sz) => (
                   <option key={sz} value={sz}>
-                    In Stock: Size {sz}
+                    Available: {sz}
                   </option>
                 ))}
               </select>
 
               <select
-                aria-label="Filter by stock status"
+                aria-label="Filter by availability status"
                 value={stockFilter}
                 onChange={(e) =>
                   setStockFilter(e.target.value as 'all' | 'in-stock' | 'out-of-stock')
                 }
                 className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm outline-none focus:border-[#1E3A8A]"
               >
-                <option value="all">All Stock Statuses</option>
-                <option value="in-stock">In Stock Only</option>
-                <option value="out-of-stock">Out of Stock Only</option>
+                <option value="all">All Slot Statuses</option>
+                <option value="in-stock">Available Only</option>
+                <option value="out-of-stock">Booked Out Only</option>
               </select>
             </div>
 
             {filteredProducts.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
                 <span className="text-slate-500 font-medium">
-                  Showing {filteredProducts.length} of {products.length} outfits
+                  Showing {filteredProducts.length} of {products.length} packages
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -803,11 +842,11 @@ export function ManageProductsPanel() {
             )}
           </div>
 
-          {/* Clothing Catalog Rows */}
+          {/* Catering Catalog Rows */}
           <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100 overflow-hidden">
             {filteredProducts.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500">
-                No clothing items match your current filters.
+                No catering packages match your current filters.
               </div>
             ) : (
               filteredProducts.map((product) => {
@@ -915,7 +954,7 @@ export function ManageProductsPanel() {
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:border-[#1E3A8A] hover:text-[#1E3A8A] text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
-                        <span>Edit Sizes</span>
+                        <span>Edit Tiers</span>
                       </button>
 
                       <motion.button
@@ -965,7 +1004,7 @@ export function ManageProductsPanel() {
         </div>
       )}
 
-      {/* Edit Clothing & Size Prices Drawer */}
+      {/* Edit Catering Package & Plate Tier Prices Drawer */}
       <AnimatePresence>
         {editingDrawerProduct && (
           <div className="fixed inset-0 z-50 flex justify-end">
@@ -981,7 +1020,7 @@ export function ManageProductsPanel() {
             <motion.aside
               role="dialog"
               aria-modal="true"
-              aria-label={`Edit Clothing & Size Prices for ${editingDrawerProduct.name}`}
+              aria-label={`Edit Catering Package & Tier Prices for ${editingDrawerProduct.name}`}
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
@@ -991,7 +1030,7 @@ export function ManageProductsPanel() {
               <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="font-display text-lg font-bold text-slate-900">
-                    Edit Clothing &amp; Size Prices
+                    Edit Package &amp; Tier Prices
                   </h3>
                   <p className="text-xs text-slate-500">
                     Saves directly to Firebase Firestore across all devices
@@ -1010,7 +1049,7 @@ export function ManageProductsPanel() {
               <form onSubmit={handleSaveEditDrawer} className="flex-1 overflow-y-auto p-5 space-y-4">
                 <div className="space-y-1">
                   <label htmlFor="edit-c-name" className="block text-xs font-semibold text-slate-700">
-                    Garment Name
+                    Package / Counter Name
                   </label>
                   <input
                     id="edit-c-name"
@@ -1025,7 +1064,7 @@ export function ManageProductsPanel() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label htmlFor="edit-c-brand" className="block text-xs font-semibold text-slate-700">
-                      Brand
+                      Kitchen / Counter Label
                     </label>
                     <input
                       id="edit-c-brand"
@@ -1039,7 +1078,7 @@ export function ManageProductsPanel() {
 
                   <div className="space-y-1">
                     <label htmlFor="edit-c-section" className="block text-xs font-semibold text-slate-700">
-                      Clothing Section
+                      Catering Category
                     </label>
                     <select
                       id="edit-c-section"
@@ -1063,7 +1102,7 @@ export function ManageProductsPanel() {
                     onChange={(e) => setEditInStock(e.target.checked)}
                     className="w-4 h-4 accent-[#1E3A8A] rounded cursor-pointer"
                   />
-                  <span>Item Available for Express Pickup</span>
+                  <span>Package Available for Booking</span>
                 </label>
 
                 <SizePriceBuilder
@@ -1087,7 +1126,7 @@ export function ManageProductsPanel() {
                     type="submit"
                     className="flex-1 h-11 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold cursor-pointer"
                   >
-                    Save Clothing &amp; Size Changes
+                    Save Package &amp; Tier Changes
                   </button>
                   <button
                     type="button"

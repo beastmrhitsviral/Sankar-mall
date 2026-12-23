@@ -31,13 +31,13 @@ export function SectionsDrawer() {
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ type: 'spring', damping: 36, stiffness: 420, mass: 0.78 }}
-            aria-label="Clothing Sections Directory"
+            aria-label="Catering Menus Directory"
             className="relative w-full max-w-sm bg-white/98 h-full shadow-2xl border-r border-slate-200 flex flex-col z-10 will-change-transform transform-gpu"
           >
             <div className="h-16 px-5 border-b border-slate-200/70 flex items-center justify-between shrink-0">
               <div>
                 <p className="font-display text-lg font-bold text-slate-900">
-                  Clothing Sections
+                  Catering Menus
                 </p>
                 <p className="text-xs text-slate-600">
                   {siteSettings.mallName} · Hirapur &amp; Rangatand
@@ -84,14 +84,14 @@ export function SectionsDrawer() {
                   onBeforeNavigate={close}
                   className="block w-full px-5 py-3 rounded-full bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-[#172E6E] transition-colors text-center"
                 >
-                  Search Styles &amp; Sizes
+                  Search Buffets &amp; Counters
                 </AnimatedLink>
                 <AnimatedLink
                   to="/track-order"
                   onBeforeNavigate={close}
                   className="block w-full px-5 py-3 rounded-full bg-amber-100/90 border border-amber-300/70 text-slate-900 text-sm font-semibold hover:bg-amber-200/80 transition-colors text-center"
                 >
-                  Track 4-Digit Pickup Code
+                  Track 4-Digit Booking Code
                 </AnimatedLink>
               </div>
             </div>
@@ -103,7 +103,7 @@ export function SectionsDrawer() {
                 onClick={() => setPolicyOpen((v) => !v)}
                 className="w-full flex items-center justify-between text-xs font-semibold text-slate-700 py-1 cursor-pointer"
               >
-                <span>Store Information &amp; Policies</span>
+                <span>Kitchen Info &amp; Policies</span>
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ${
                     policyOpen ? 'rotate-180' : ''
@@ -137,7 +137,7 @@ export function SectionsDrawer() {
                     className="inline-flex items-center gap-1 text-[#1E3A8A] font-semibold py-1"
                   >
                     <Lock className="w-3 h-3" />
-                    <span>Staff Counter</span>
+                    <span>Kitchen Desk</span>
                   </AnimatedLink>
                 </nav>
               )}

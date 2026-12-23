@@ -176,7 +176,7 @@ export const ProductCard = memo(function ProductCard({
             type="button"
             onClick={handleReserve}
             disabled={!canReserve}
-            aria-label={`Reserve ${product.name} size ${activeSize?.size || ''}`}
+            aria-label={`Add ${product.name} package ${activeSize?.size || ''} to cart`}
             className={`relative z-10 inline-flex items-center justify-center rounded-lg font-semibold transition-colors whitespace-nowrap shrink-0 ${
               compact ? 'gap-1 px-2.5 py-1.5 text-[11px]' : 'gap-1.5 px-3.5 py-2 text-xs'
             } ${
@@ -195,7 +195,7 @@ export const ProductCard = memo(function ProductCard({
             ) : (
               <>
                 {canReserve && <Plus className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />}
-                <span>{canReserve ? 'Reserve' : compact ? 'No Stock' : 'Out of Stock'}</span>
+                <span>{canReserve ? 'Add to Cart' : compact ? 'No Stock' : 'Out of Stock'}</span>
               </>
             )}
           </button>

@@ -86,11 +86,11 @@ export function LiveDealsPage() {
 
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
               {activeDeals.length > 0
-                ? `${activeDeals.length} Live Express Counter ${activeDeals.length === 1 ? 'Offer' : 'Offers'}`
-                : 'Live Flash Deals'}
+                ? `${activeDeals.length} Live Catering Feast ${activeDeals.length === 1 ? 'Offer' : 'Offers'}`
+                : 'Live Feast Deals'}
             </h1>
             <p className="text-xs sm:text-sm text-blue-100 max-w-xl">
-              Tap any deal card to inspect full outfit details, or tap Reserve to lock flash pricing with your 4-digit Pickup Code.
+              Tap any deal card to inspect full menu details, or tap Add to Cart to lock flash catering pricing with your 4-digit Booking Code.
             </p>
           </div>
 
@@ -118,7 +118,7 @@ export function LiveDealsPage() {
         </div>
       </motion.section>
 
-      {/* Section Filter Pills when active deals span 2+ fashion wings */}
+      {/* Section Filter Pills when active deals span 2+ catering categories */}
       {availableSections.length > 1 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button
@@ -130,7 +130,7 @@ export function LiveDealsPage() {
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            All Live Deals ({activeDeals.length})
+            All ({activeDeals.length})
           </button>
           {availableSections.map((sec) => (
             <button
@@ -160,7 +160,7 @@ export function LiveDealsPage() {
               No flash deals are active right now
             </h2>
             <p className="text-sm text-slate-600 max-w-md mx-auto">
-              New Express Counter flash offers go live from the Shankar Mall Manager Portal. Explore all 6 Fashion Wings in the meantime.
+              New live feast offers are published from the {siteSettings.mallName} Manager Portal. Explore all catering menus in the meantime.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -168,7 +168,7 @@ export function LiveDealsPage() {
               to="/sections"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold transition-colors"
             >
-              <span>Browse Clothing Sections</span>
+              <span>Browse Catering Menus</span>
               <ArrowRight className="w-4 h-4" />
             </AnimatedLink>
             <AnimatedLink

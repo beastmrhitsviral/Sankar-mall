@@ -7,7 +7,6 @@ import { useMotionNav } from '../context/MotionNavContext';
 import {
   buildStoreWhatsAppUrl,
   formatINR,
-  getOrderStatusLabel,
 } from '../lib/bookingStore';
 import { resolveOrderProductImage, resolveOrderProductPath } from '../lib/ordersView';
 import { BagItem, OrderStatus } from '../lib/types';
@@ -16,13 +15,11 @@ import { ResilientImage } from '../components/ResilientImage';
 
 const TRACK_STEPS: { key: OrderStatus; label: string }[] = [
   { key: 'Pending', label: 'Order Placed' },
-  { key: 'Packing', label: 'Order Packed' },
-  { key: 'Ready', label: 'Ready to Pick Up' },
+  { key: 'Ready', label: 'Booking Received to Catering' },
 ];
 
 function getStepIndex(status: OrderStatus): number {
-  if (status === 'Packing') return 1;
-  if (status === 'Ready' || status === 'Completed') return 2;
+  if (status === 'Packing' || status === 'Ready' || status === 'Completed') return 1;
   return 0;
 }
 
@@ -101,7 +98,7 @@ export function TrackOrderPage() {
               to="/sections"
               className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold transition-colors"
             >
-              Browse Clothing
+              Browse Menus
             </AnimatedLink>
             <AnimatedLink
               to="/orders"
@@ -115,9 +112,10 @@ export function TrackOrderPage() {
         <div className="space-y-6">
           {visibleBookings.map((booking) => {
             const activeStep = getStepIndex(booking.status);
-            const progressPercent = activeStep === 0 ? 0 : activeStep === 1 ? 50 : 100;
+            const progressPercent = activeStep === 0 ? 0 : 100;
             const waHref = buildStoreWhatsAppUrl(booking);
-            const statusLabel = getOrderStatusLabel(booking.status);
+            const statusLabel =
+              activeStep >= 1 ? 'Booking Received to Catering' : 'Order Placed';
             const isCompleted = booking.status === 'Completed';
 
             return (
@@ -185,13 +183,9 @@ export function TrackOrderPage() {
                 <div className="p-5 sm:p-6 space-y-7">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm font-semibold text-slate-800">
-                      {isCompleted
-                        ? 'Your order is completed and handed over. Thank you for shopping with us!'
-                        : booking.status === 'Ready'
-                        ? 'Your outfits are ready to pick up at the Express Counter.'
-                        : booking.status === 'Packing'
-                        ? 'Your order is packed and getting finalized for pickup.'
-                        : 'Your order is placed and waiting to be packed.'}
+                      {activeStep >= 1
+                        ? 'Your booking has been received by the catering team. They will call you shortly to finalize everything.'
+                        : 'Your order is placed and being sent to the catering team.'}
                     </p>
 
                     <a
@@ -200,40 +194,40 @@ export function TrackOrderPage() {
                       rel="noopener noreferrer"
                       className="px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                     >
-                      WhatsApp Store Desk
+                      WhatsApp Kitchen Desk
                     </a>
                   </div>
 
-                  {/* 3-Ball Line Tracker: Order Placed -> Order Packed -> Ready to Pick Up */}
+                  {/* 2-Step Line Tracker: Order Placed -> Booking Received to Catering */}
                   <div
                     className="py-3 px-2 sm:px-6"
                     aria-label="Order tracking progress"
                     data-testid="track-progress-line"
                   >
                     <div className="relative">
-                      {/* Horizontal connecting track between ball 1 and ball 3 centers */}
-                      <div className="absolute top-[15px] left-[16.666%] right-[16.666%] h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                      {/* Horizontal connecting track between step 1 and step 2 centers */}
+                      <div className="absolute top-[15px] left-[25%] right-[25%] h-1.5 rounded-full bg-slate-200 overflow-hidden">
                         <motion.div
                           initial={{ scaleX: 0 }}
                           animate={{ scaleX: progressPercent / 100 }}
                           transition={{ type: 'spring', stiffness: 260, damping: 30 }}
                           className={`h-full origin-left rounded-full ${
-                            activeStep >= 2 ? 'bg-emerald-500' : 'bg-[#1E3A8A]'
+                            activeStep >= 1 ? 'bg-emerald-500' : 'bg-[#1E3A8A]'
                           }`}
                         />
                       </div>
 
-                      {/* 3 evenly spaced circular ball stops */}
-                      <div className="relative z-10 grid grid-cols-3">
+                      {/* 2 evenly spaced circular ball stops */}
+                      <div className="relative z-10 grid grid-cols-2">
                         {TRACK_STEPS.map((step, idx) => {
                           const isReached = idx <= activeStep;
                           const isCurrent = !isCompleted && idx === activeStep;
-                          const isFinalDone = activeStep === 2 && idx === 2;
+                          const isFinalDone = activeStep === 1 && idx === 1;
 
                           return (
                             <div
                               key={step.key}
-                              className="flex flex-col items-center text-center gap-2.5 px-1"
+                              className="flex flex-col items-center text-center gap-2.5 px-2"
                             >
                               <motion.div
                                 initial={{ scale: 0.85, opacity: 0 }}
@@ -263,7 +257,7 @@ export function TrackOrderPage() {
                               </motion.div>
 
                               <span
-                                className={`text-[11px] sm:text-sm font-bold leading-tight whitespace-nowrap ${
+                                className={`text-[11px] sm:text-sm font-bold leading-tight ${
                                   isReached ? 'text-slate-900' : 'text-slate-400'
                                 }`}
                               >
@@ -279,9 +273,9 @@ export function TrackOrderPage() {
                   {/* Ordered Products — tapping anywhere on a product opens its page */}
                   <div className="border-t border-slate-100 pt-4 space-y-2.5">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-                      <span>Reserved Outfits ({booking.items.length})</span>
+                      <span>Reserved Packages ({booking.items.length})</span>
                       <span className="font-mono text-slate-900 tabular-nums">
-                        Counter Payable: {formatINR(booking.subtotal)}
+                        Booking Payable: {formatINR(booking.subtotal)}
                       </span>
                     </div>
                     <ul className="space-y-2">

@@ -53,7 +53,7 @@ export function OrdersPage() {
               to="/sections"
               className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-sm font-semibold transition-colors"
             >
-              Browse Clothing
+              Browse Menus
             </AnimatedLink>
           </div>
         </div>
@@ -69,12 +69,15 @@ export function OrdersPage() {
               <div
                 key={row.key}
                 role="listitem"
-                className={`w-full md:w-[540px] md:max-w-full rounded-2xl border bg-white overflow-hidden transition-[border-color,box-shadow] duration-150 ${
-                  isSelected
-                    ? 'border-[#1E3A8A] shadow-sm'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
+                className="w-full md:w-[540px] md:max-w-full"
               >
+                <div
+                  className={`w-full rounded-2xl border bg-white overflow-hidden transition-[border-color,box-shadow] duration-150 ${
+                    isSelected
+                      ? 'border-[#1E3A8A] shadow-sm'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
                 <button
                   type="button"
                   onClick={() => handleToggleRow(row.key)}
@@ -165,6 +168,11 @@ export function OrdersPage() {
                     </motion.div>
                   )}
                 </AnimatePresence>
+                </div>
+
+                <p className="text-xs font-medium text-slate-600 px-1.5 pt-1.5">
+                  You will get a call from the catering team.
+                </p>
               </div>
             );
           })}

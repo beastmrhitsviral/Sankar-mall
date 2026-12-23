@@ -13,15 +13,15 @@ export function AboutPage() {
         About {siteSettings.mallName}
       </h1>
       <p className="text-base text-slate-600 leading-relaxed">
-        Serving fashion shoppers across Hirapur, Bank More, Rangatand, and Saraidhela, {siteSettings.mallName} brings together six curated clothing wings—Men&apos;s Casual &amp; Formal, Women&apos;s Ethnic &amp; Sarees, Women&apos;s Western Wear, Denim &amp; Trousers, Kids&apos; Fashion, and Festive &amp; Winter Wear.
+        Serving weddings, house parties, corporate events, and festive gatherings across Hirapur, Bank More, Rangatand, and Saraidhela, {siteSettings.mallName} brings together curated catering menus—Wedding Packages, Live Counters, House Party Combos, and Bulk Thalis.
       </p>
       <p className="text-base text-slate-600 leading-relaxed">
-        With Express Counter Pickup, you choose your exact clothing size online, receive a 4-digit Pickup Code instantly, and try or collect your outfits at our dedicated fitting &amp; billing lounge without waiting in weekend queues.
+        With Instant Booking Codes, you pick your preferred catering packages and guest counts online, receive a 4-digit Booking Code instantly, and confirm event setup or dispatch directly with our kitchen desk without waiting in long queues.
       </p>
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-2">
         <p className="text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
-          Showroom Floors &amp; Wings
+          Kitchen Stations &amp; Counters
         </p>
         <ul className="space-y-1.5 text-sm text-slate-700">
           {siteSettings.storeFloors.map((floor, idx) => (
@@ -35,7 +35,7 @@ export function AboutPage() {
           to="/category/all"
           className="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#1E3A8A] text-white text-sm font-semibold"
         >
-          Browse All Clothing Sections
+          Browse All Catering Menus
         </AnimatedLink>
       </div>
     </div>
@@ -48,9 +48,9 @@ export function ContactPage() {
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
       <div>
-        <p className="text-xs font-semibold text-[#1E3A8A]">Visit Our Dhanbad Showrooms</p>
+        <p className="text-xs font-semibold text-[#1E3A8A]">Visit Our Dhanbad Kitchens</p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 mt-1">
-          Branches &amp; Contact
+          Kitchen Hubs &amp; Contact
         </h1>
       </div>
 
@@ -97,20 +97,20 @@ export function ContactPage() {
 
 const FAQ_ITEMS = [
   {
-    q: 'Do I need a phone number, login, or advance payment to reserve clothes?',
-    a: 'No. Enter your name, pick your branch and arrival slot, and receive a unique 4-digit Pickup Code immediately. Pay via Cash, UPI, or Card only when you collect your outfits at the Express Counter.',
+    q: 'Do I need a login or advance online payment to reserve catering slots?',
+    a: 'No. Enter your name, pick your kitchen hub and event slot, and receive a unique 4-digit Booking Code immediately. Confirm and pay via Cash, UPI, or Card when finalizing your menu with our catering desk.',
   },
   {
-    q: 'How do I collect my order at the billing counter?',
-    a: 'Just show or tell your 4-digit Pickup Code at the Express Counter. Our staff already has your chosen sizes packed and ready for quick billing.',
+    q: 'How do I confirm my catering booking at the kitchen desk?',
+    a: 'Just share your 4-digit Booking Code via WhatsApp or at our Hirapur / Rangatand desk. Our team already has your chosen packages, plate tiers, and guest counts locked.',
   },
   {
-    q: 'How quickly will my reserved outfits be ready?',
-    a: 'Bookings placed in the "Within 2 Hours" slot are prioritized immediately and typically ready within 45–90 minutes during store hours.',
+    q: 'How quickly will my catering booking be confirmed?',
+    a: 'Urgent house party and bulk thali requests are prioritized immediately and typically confirmed within 45–90 minutes during kitchen hours.',
   },
   {
-    q: 'Can I try sizes or exchange fit at the counter before paying?',
-    a: 'Yes. You can check the fabric and try your reserved outfit at our fitting rooms or swap sizes right at the Express Counter prior to billing.',
+    q: 'Can I customize spice levels, menu dishes, or live counters before paying?',
+    a: 'Yes. You can tweak dish selections, Jain/veg preferences, guest counts, or add live food counters directly with our chef desk prior to final billing.',
   },
 ];
 
@@ -121,7 +121,7 @@ export function FaqPage() {
     idx === 2
       ? {
           ...item,
-          a: `Bookings placed in the "Within 2 Hours" slot are prioritized immediately and typically ready within 45–90 minutes during showroom hours (${siteSettings.openingHours}).`,
+          a: `Urgent house party and bulk thali bookings are prioritized immediately and typically confirmed within 45–90 minutes during kitchen hours (${siteSettings.openingHours}).`,
         }
       : item
   );
@@ -170,15 +170,15 @@ export function TermsPage() {
   const { siteSettings } = useStore();
   return (
     <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-5">
-      <h1 className="font-display text-3xl font-bold text-slate-900">Terms of Express Pickup</h1>
+      <h1 className="font-display text-3xl font-bold text-slate-900">Terms of Catering Booking</h1>
       <p className="text-sm text-slate-600 leading-relaxed">
-        1. Reserved clothing items are held under your 4-digit Pickup Code at your selected Dhanbad Express Counter until store closing ({siteSettings.openingHours}).
+        1. Reserved catering packages and date slots are held under your 4-digit Booking Code at your selected Dhanbad kitchen hub until closing ({siteSettings.openingHours}).
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
-        2. Prices shown per garment size reflect live in-store {siteSettings.mallName} offers; billing is completed at the Express Counter via Cash, UPI, or Card.
+        2. Prices shown per plate tier or guest pack reflect live {siteSettings.mallName} catering rates; billing is completed via Cash, UPI, or Card after menu confirmation.
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
-        3. Uncollected reservations automatically release garments back to store racks after store closing without any fee.
+        3. Unconfirmed date-slot holds automatically release back to open booking availability without any fee.
       </p>
     </div>
   );
@@ -190,10 +190,10 @@ export function PrivacyPage() {
     <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-5">
       <h1 className="font-display text-3xl font-bold text-slate-900">Privacy Policy</h1>
       <p className="text-sm text-slate-600 leading-relaxed">
-        {siteSettings.mallName} uses a zero-login 4-digit Pickup Code system. Only your name, selected clothing sizes, branch, and pickup slot are saved so our counter staff can pack your garments cleanly.
+        {siteSettings.mallName} uses a zero-login 4-digit Booking Code system. Only your name, selected catering packages, kitchen hub, and event slot are saved so our kitchen team can prepare your order accurately.
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
-        Phone numbers are completely optional and never published to public order lists. We never store card numbers or require account passwords.
+        Phone numbers are completely optional and never published to public lists. We never store card numbers or require account passwords.
       </p>
     </div>
   );

@@ -55,15 +55,15 @@ export function getOrderStatusBadgeClass(status: OrderStatus): string {
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   mallName: 'Shankar Mall',
-  tagline: "Dhanbad's Fashion & Express Pickup Destination",
+  tagline: 'Royal Indian Catering & Live Food Counters',
   storeFloors: [
-    'Ground Floor · Women’s Ethnic & Bridal Studio',
-    '1st Floor · Men’s Casual, Formal & Denim Wing',
-    '2nd Floor · Women’s Western & Kids’ Fashion',
-    '3rd Floor · Festive Collections & Winter Wear',
+    'Wedding Packages · Grand Buffets & Dessert Bars',
+    'Live Counters · Chaat, Tandoor, Dosa & Mocktail Bars',
+    'House Party · Feast Combos & Instant Slot Reserve',
+    'Bulk Thalis · Deluxe Corporate & Event Meal Boxes',
   ],
-  heroHeadline: 'Reserve your size online. Walk in & pick up in minutes.',
-  announcementBanner: 'Hirapur & Rangatand · 4-Digit Express Counter Pickup',
+  heroHeadline: 'Live Catering Counters & Wedding Buffets in Hours.',
+  announcementBanner: 'Instant Slot Reserve · Wedding Buffets, Live Counters & Bulk Thalis',
   openingHours: '9:30 AM – 9:30 PM',
   mallPhone: '',
   mallEmail: 'veyrocodex@gmail.com',
@@ -182,15 +182,31 @@ export function validateBookingCustomerInput(input: {
   customerEmail?: string;
   requireEmail?: boolean;
   phone?: string;
+  requirePhone?: boolean;
+  eventAddress?: string;
+  requireEventAddress?: boolean;
 }): string | null {
   if (!input.customerName.trim() || input.customerName.trim().length < 2) {
     return 'Please enter your full name (at least 2 characters).';
+  }
+  if (input.requireEventAddress) {
+    const cleanAddr = (input.eventAddress || '').trim();
+    if (!cleanAddr || cleanAddr.length < 5) {
+      return 'Please enter the exact event address.';
+    }
   }
   if (input.requireEmail || (input.customerEmail && input.customerEmail.trim().length > 0)) {
     const emailErr = validateCustomerEmail(input.customerEmail || '');
     if (emailErr) return emailErr;
   }
-  if (input.phone && input.phone.trim().length > 0 && !validateIndianPhone(input.phone)) {
+  if (input.requirePhone) {
+    if (!input.phone || !input.phone.trim()) {
+      return 'Please enter your 10-digit phone number.';
+    }
+    if (!validateIndianPhone(input.phone)) {
+      return 'Please enter a valid 10-digit phone number.';
+    }
+  } else if (input.phone && input.phone.trim().length > 0 && !validateIndianPhone(input.phone)) {
     return 'Please enter a valid 10-digit WhatsApp number or leave it blank.';
   }
   return null;
@@ -976,22 +992,22 @@ export function formatINR(amount: number): string {
 
 export function buildStoreWhatsAppUrl(booking: StandardBooking): string {
   const itemLines = booking.items
-    .map((i) => `• ${i.name} (Size: ${i.variant}) x${i.quantity} = ₹${i.price * i.quantity}`)
+    .map((i) => `• ${i.name} (Package: ${i.variant}) x${i.quantity} = ₹${i.price * i.quantity}`)
     .join('\n');
 
   const message = [
-    `*SHANKAR MALL FASHION — EXPRESS PICKUP CODE ${booking.pickupCode} (${booking.id})*`,
+    `*CATERING BOOKING — CODE ${booking.pickupCode} (${booking.id})*`,
     `Name: ${booking.customerName}`,
     booking.phone ? `WhatsApp: +91 ${booking.phone}` : '',
-    `Branch: ${booking.branch}`,
-    `Pickup Slot: ${booking.pickupSlot}`,
+    `Kitchen Hub: ${booking.branch}`,
+    `Slot: ${booking.pickupSlot}`,
     `Payment: ${booking.paymentMode}`,
     ``,
-    `*Reserved Outfits:*`,
+    `*Reserved Catering Packages:*`,
     itemLines,
     ``,
-    `*Counter Payable: ₹${booking.subtotal}* (Saved ₹${booking.savings})`,
-    `Please keep my outfits packed at the Express Pickup Counter.`,
+    `*Booking Payable: ₹${booking.subtotal}* (Saved ₹${booking.savings})`,
+    `Please keep my catering slot & packages confirmed.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -1002,19 +1018,19 @@ export function buildStoreWhatsAppUrl(booking: StandardBooking): string {
 export function buildCustomerNotifyWhatsAppUrl(booking: BookingRecord): string {
   const statusText =
     booking.status === 'Completed'
-      ? `has been *COMPLETED & HANDED OVER* at ${booking.branch}.`
+      ? `has been *COMPLETED & DELIVERED* from ${booking.branch}.`
       : booking.status === 'Ready'
-      ? `is *PACKED & READY FOR PICKUP* at our Express Counter (${booking.branch}).`
+      ? `is *PACKED & READY* at our Catering Dispatch Desk (${booking.branch}).`
       : booking.status === 'Packing'
-      ? `is currently *BEING PACKED* by our fashion counter staff at ${booking.branch}.`
+      ? `is currently *BEING PREPARED* by our catering kitchen team at ${booking.branch}.`
       : `has been *RESERVED* at ${booking.branch}.`;
 
   const message = [
     `Namaste ${booking.customerName} ji!`,
-    `Your Shankar Mall Pickup Code *#${booking.pickupCode}* (${booking.id}) ${statusText}`,
-    `Pickup Slot: ${booking.pickupSlot}`,
-    `Counter Payable: ₹${booking.subtotal} (Cash / UPI / Card).`,
-    `Show Pickup Code *${booking.pickupCode}* at the Express Counter.`,
+    `Your Catering Booking Code *#${booking.pickupCode}* (${booking.id}) ${statusText}`,
+    `Event / Pickup Slot: ${booking.pickupSlot}`,
+    `Total Payable: ₹${booking.subtotal} (Cash / UPI / Card).`,
+    `Show Booking Code *${booking.pickupCode}* at the Catering Desk.`,
   ].join('\n');
 
   const phone = booking.phone ? `91${booking.phone}` : STORE_WHATSAPP_NUMBER;

@@ -106,7 +106,7 @@ export function MobilePillDock() {
           {isBigDockOpen && (
             <motion.section
               key="dock-sections-menu"
-              aria-label="Clothing Sections Quick Dock"
+              aria-label="Catering Menus Quick Dock"
               style={{ transformOrigin: '50% 100%' }}
               initial={{ opacity: 0, y: 14, scale: 0.92 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -117,10 +117,10 @@ export function MobilePillDock() {
               <div className="flex items-center justify-between gap-3 px-1 pb-3 border-b border-white/20">
                 <div>
                   <p className="font-display text-base font-bold tracking-tight text-white drop-shadow-xs">
-                    Clothing Sections
+                    Catering Menus
                   </p>
                   <p className="text-[11px] text-white/80">
-                    Tap a fashion wing to browse outfits &amp; sizes
+                    Tap a menu to browse packages &amp; live counters
                   </p>
                 </div>
                 <motion.button
@@ -142,7 +142,7 @@ export function MobilePillDock() {
                   className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 border border-white/30 bg-white/20 hover:bg-white/30 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>All Fashion</span>
+                  <span>All Menus</span>
                 </AnimatedLink>
 
                 {SECTIONS.map((section) => (
@@ -202,7 +202,7 @@ export function MobilePillDock() {
               data-motion-tap
               whileTap={{ scale: 0.9 }}
               onClick={() => setBigDockOpen((prev) => !prev)}
-              aria-label="Clothing Sections"
+              aria-label="Catering Menus"
               aria-expanded={isBigDockOpen}
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer drop-shadow-[0_1px_2px_rgba(15,23,42,0.55)] ${
                 isBigDockOpen
@@ -211,7 +211,7 @@ export function MobilePillDock() {
               }`}
             >
               <LayoutGrid className="w-4 h-4" />
-              <span>Sections</span>
+              <span>Menus</span>
             </motion.button>
 
             <AnimatedLink

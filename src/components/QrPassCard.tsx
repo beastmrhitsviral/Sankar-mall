@@ -48,7 +48,7 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
       <div className="bg-[#0F172A] text-white px-5 py-5 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[11px] uppercase tracking-wider text-amber-300 font-bold">
-            Express Counter Pickup Code
+            Catering Booking Code
           </p>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 bg-white/10 px-2.5 py-1 rounded-full">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -89,7 +89,7 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
         </div>
 
         <p className="text-xs font-medium text-blue-100">
-          Show or tell this 4-digit Pickup Code at the Express Counter.
+          Show or tell this 4-digit Booking Code at our Catering Dispatch Desk.
         </p>
       </div>
 
@@ -152,7 +152,7 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Reserved Outfits ({booking.items.length})</span>
+            <span>Reserved Packages ({booking.items.length})</span>
             <span className="font-mono tabular-nums font-bold text-slate-900">
               Total {formatINR(booking.subtotal)}
             </span>
@@ -166,7 +166,7 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
                 <div className="min-w-0">
                   <p className="font-medium text-slate-900 truncate">{item.name}</p>
                   <p className="text-xs text-slate-500">
-                    Size {item.variant} · Qty {item.quantity}
+                    Package {item.variant} · Qty {item.quantity}
                   </p>
                 </div>
                 <span className="font-mono text-sm font-medium text-slate-900 tabular-nums shrink-0">
@@ -177,7 +177,7 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
           </ul>
           {booking.savings > 0 && (
             <p className="text-xs text-emerald-700 font-medium pt-1">
-              Total Fashion Savings: {formatINR(booking.savings)}
+              Total Catering Savings: {formatINR(booking.savings)}
             </p>
           )}
         </div>

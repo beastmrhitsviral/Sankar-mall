@@ -204,7 +204,7 @@ export function Header() {
                       onBeforeNavigate={() => setTrackDrawerOpen(false)}
                       className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-xs font-semibold transition-colors"
                     >
-                      Browse Clothing
+                      Browse Menus
                     </AnimatedLink>
                   </div>
                 ) : (

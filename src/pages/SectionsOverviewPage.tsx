@@ -12,10 +12,10 @@ export function SectionsOverviewPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
         <div>
           <p className="text-xs font-semibold text-[#1E3A8A]">
-            {siteSettings.mallName} Fashion Directory
+            {siteSettings.mallName} Catering Directory
           </p>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
-            All 6 Clothing Sections &amp; Styles
+            All Catering Menus &amp; Live Counters
           </h1>
         </div>
 
@@ -28,7 +28,7 @@ export function SectionsOverviewPage() {
         </AnimatedLink>
       </div>
 
-      {/* Each of the 6 Clothing Sections */}
+      {/* Each Catering Menu Section */}
       <div className="space-y-8">
         {SECTIONS.map((section, sectionIdx) => {
           const sectionItems = getProductsBySection(products, section.slug).slice(0, 4);
@@ -76,7 +76,7 @@ export function SectionsOverviewPage() {
           to="/category/all"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
         >
-          <span>Browse All Clothing</span>
+          <span>Browse All Menus</span>
           <ArrowRight className="w-4 h-4" />
         </AnimatedLink>
       </div>

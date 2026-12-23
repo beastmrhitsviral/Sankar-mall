@@ -27,7 +27,7 @@ function makeDeal(overrides: Partial<LiveDeal> = {}): LiveDeal {
     linkedSectionSlug: 'mens-casual-formal',
     badgeText: '47% OFF',
     image:
-      'https://images.unsplash.com/photo-1580657018950-c7f7d6a6d990?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=800&q=82',
     promoVideoUrl: '',
     endsAt: 2_000_000,
     active: true,
@@ -135,7 +135,7 @@ test('resolveDealProductPath and findProductByRouteSlug resolve linked and stand
 
   assert.equal(
     resolveDealProductPath(linkedDeal, SEEDED_PRODUCTS),
-    '/product/indigo-chambray-button-down-shirt?deal=deal-linked'
+    '/product/royal-wedding-buffet-100-plates?deal=deal-linked'
   );
   assert.equal(
     resolveDealProductPath(standaloneDeal, SEEDED_PRODUCTS),
@@ -143,7 +143,7 @@ test('resolveDealProductPath and findProductByRouteSlug resolve linked and stand
   );
 
   const resolvedCatalog = findProductByRouteSlug(
-    'indigo-chambray-button-down-shirt',
+    'royal-wedding-buffet-100-plates',
     SEEDED_PRODUCTS,
     [linkedDeal, standaloneDeal],
     now

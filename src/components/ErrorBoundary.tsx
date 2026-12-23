@@ -34,7 +34,7 @@ export class ErrorBoundary extends React.Component<
               Something went wrong
             </h1>
             <p className="text-sm text-slate-600">
-              Please reload the page to reconnect to Shankar Mall&apos;s live storefront.
+              Please reload the page to reconnect to our live catering menu.
             </p>
             <button
               type="button"

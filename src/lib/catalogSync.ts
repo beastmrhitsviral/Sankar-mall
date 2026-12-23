@@ -18,18 +18,18 @@ export const VALID_SECTION_SLUGS: readonly SectionSlug[] = [
 ] as const;
 
 export const CLOTHING_SIZE_PRESETS = [
-  'XS',
-  'S',
-  'M',
-  'L',
-  'XL',
-  'XXL',
-  '28',
-  '30',
-  '32',
-  '34',
-  '36',
-  'Free Size',
+  '40 Plates',
+  '50 Boxes',
+  '75 Guests',
+  '80 Guests',
+  '100 Plates',
+  '100 Guests',
+  '120 Guests',
+  '150 Plates',
+  '150 Guests',
+  '200 Guests',
+  '250 Boxes',
+  '300 Plates',
 ] as const;
 
 // Volumetric limits synchronized verbatim with firebase-blueprint.json & firestore.rules
@@ -278,18 +278,18 @@ export function sanitizeDocumentId(rawId: string): string {
 function defaultImageForSection(sectionSlug: SectionSlug): string {
   switch (sectionSlug) {
     case 'womens-ethnic-sarees':
-      return 'https://plus.unsplash.com/premium_photo-1682092039530-584ae1d9da7f?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=800&q=82';
     case 'womens-western':
-      return 'https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=82';
     case 'denim-trousers':
-      return 'https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=82';
     case 'kids-fashion':
-      return 'https://images.unsplash.com/photo-1707373233231-6ad0db3ed54f?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1606491956689-2ea866880c84?auto=format&fit=crop&w=800&q=82';
     case 'festive-winter':
-      return 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?auto=format&fit=crop&w=800&q=82';
     case 'mens-casual-formal':
     default:
-      return 'https://images.unsplash.com/photo-1580657018950-c7f7d6a6d990?auto=format&fit=crop&w=800&q=80';
+      return 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=800&q=82';
   }
 }
 
@@ -320,7 +320,7 @@ export function sanitizeCustomProductPayload(
   const sectionSlug = normalizeSectionSlug(product.sectionSlug);
   const rawPrice = Math.max(1, Math.min(1000000, Math.round(Number(product.price) || 1)));
   const rawMrp = Math.max(rawPrice, Math.min(1000000, Math.round(Number(product.mrp) || rawPrice)));
-  const unit = clampString(product.unit, '100% Cotton', BLUEPRINT_LIMITS.unitMaxLength);
+  const unit = clampString(product.unit, 'Instant Slot Reserve', BLUEPRINT_LIMITS.unitMaxLength);
 
   const sizes = sanitizeSizesList(
     product.sizes,
@@ -347,7 +347,7 @@ export function sanitizeCustomProductPayload(
     .map((h) => clampString(String(h), '', BLUEPRINT_LIMITS.aisleMaxLength))
     .filter(Boolean)
     .slice(0, BLUEPRINT_LIMITS.highlightsMaxItems);
-  if (highlights.length === 0) highlights.push('Ready for 2-hour Express Counter pickup');
+  if (highlights.length === 0) highlights.push('Ready for instant event slot reservation');
 
   const safeImage =
     product.image && product.image.length <= BLUEPRINT_LIMITS.imageMaxLength
@@ -357,8 +357,8 @@ export function sanitizeCustomProductPayload(
   return {
     id,
     slug: clampString(product.slug, id, BLUEPRINT_LIMITS.slugMaxLength),
-    name: clampString(product.name, 'Clothing Item', BLUEPRINT_LIMITS.nameMaxLength),
-    brand: clampString(product.brand, 'Shankar Mall', BLUEPRINT_LIMITS.brandMaxLength),
+    name: clampString(product.name, 'Catering Package', BLUEPRINT_LIMITS.nameMaxLength),
+    brand: clampString(product.brand, 'Royal Feast Catering', BLUEPRINT_LIMITS.brandMaxLength),
     sectionSlug,
     price,
     mrp,
@@ -371,12 +371,12 @@ export function sanitizeCustomProductPayload(
     image: safeImage,
     description: clampString(
       product.description,
-      'Available for Click & Collect fashion pickup at Shankar Mall Dhanbad.',
+      'Freshly prepared Indian catering package and live food counter with full setup.',
       BLUEPRINT_LIMITS.descriptionMaxLength
     ),
     aisleLocation: clampString(
       product.aisleLocation,
-      'Fashion Wing · Express Shelf',
+      'Live Counter · Event Slot Ready',
       BLUEPRINT_LIMITS.aisleMaxLength
     ),
     highlights,
@@ -430,10 +430,10 @@ export function sanitizeProductOverridePayload(
     payload.mrp = Math.max(minMrp, Math.min(1000000, Math.round(override.mrp)));
   }
   if (typeof override.name === 'string' && override.name.trim()) {
-    payload.name = clampString(override.name, 'Clothing Item', BLUEPRINT_LIMITS.nameMaxLength);
+    payload.name = clampString(override.name, 'Catering Package', BLUEPRINT_LIMITS.nameMaxLength);
   }
   if (typeof override.brand === 'string' && override.brand.trim()) {
-    payload.brand = clampString(override.brand, 'Shankar Mall', BLUEPRINT_LIMITS.brandMaxLength);
+    payload.brand = clampString(override.brand, 'Royal Feast Catering', BLUEPRINT_LIMITS.brandMaxLength);
   }
   if (override.sectionSlug && VALID_SECTION_SLUGS.includes(override.sectionSlug)) {
     payload.sectionSlug = override.sectionSlug;

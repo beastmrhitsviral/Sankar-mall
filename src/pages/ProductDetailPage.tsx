@@ -56,15 +56,15 @@ export function ProductDetailPage() {
   if (!product) {
     return (
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
-        <h1 className="font-display text-2xl font-bold text-slate-900">Outfit not found</h1>
+        <h1 className="font-display text-2xl font-bold text-slate-900">Package not found</h1>
         <p className="text-sm text-slate-600">
-          This clothing item may have moved or been updated at the counter.
+          This catering package may have moved or been updated by our kitchen team.
         </p>
         <AnimatedLink
           to="/category/all"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1E3A8A] text-white text-sm font-semibold"
         >
-          Browse All Clothing
+          Browse All Menus
         </AnimatedLink>
       </div>
     );
@@ -126,7 +126,7 @@ export function ProductDetailPage() {
               />
               {!canReserve && (
                 <span className="absolute top-3.5 left-3.5 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold shadow-sm">
-                  {product.inStock ? `Size ${activeSize?.size} Out of Stock` : 'Out of Stock'}
+                  {product.inStock ? `${activeSize?.size} Slot Booked Out` : 'Slots Booked Out'}
                 </span>
               )}
             </div>
@@ -183,7 +183,7 @@ export function ProductDetailPage() {
                   }}
                   className="px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer shrink-0"
                 >
-                  Reserve Deal {formatINR(activeLinkedDeal.offerPrice)}
+                  Add Deal to Cart {formatINR(activeLinkedDeal.offerPrice)}
                 </button>
               </div>
             )}
@@ -211,11 +211,11 @@ export function ProductDetailPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <p className="font-semibold text-slate-700">
-                    Select Garment Size
+                    Select Plate Tier / Guest Count
                   </p>
                   {activeSize && (
                     <span className="font-mono text-slate-500">
-                      Size {activeSize.size} · {formatINR(activePrice)}
+                      {activeSize.size} · {formatINR(activePrice)}
                     </span>
                   )}
                 </div>
@@ -290,12 +290,12 @@ export function ProductDetailPage() {
                 ) : added ? (
                   <>
                     <Check className="w-4 h-4" />
-                    <span>Reserved in Bag ({activeSize?.size})</span>
+                    <span>Added to Cart ({activeSize?.size})</span>
                   </>
                 ) : (
                   <>
                     <ShoppingBag className="w-4 h-4" />
-                    <span>Reserve Size {activeSize?.size}</span>
+                    <span>Add to Cart</span>
                   </>
                 )}
               </button>
@@ -304,17 +304,17 @@ export function ProductDetailPage() {
             <div className="space-y-2 pt-2 border-t border-slate-200 text-xs text-slate-600">
               <p className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                <span>Available at Hirapur (Hari Mandir Rd) &amp; Rangatand</span>
+                <span>Serving Hirapur (Hari Mandir Rd), Rangatand &amp; Dhanbad Venues</span>
               </p>
               <p className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>4-Digit Express Pickup Code · Pay Cash / UPI / Card after check</span>
+                <span>4-Digit Booking Code · Pay Cash / UPI / Card upon confirmation</span>
               </p>
             </div>
 
             {product.highlights.length > 0 && (
               <div className="pt-2 space-y-2">
-                <p className="text-xs font-semibold text-slate-800">Fabric &amp; Fit Highlights</p>
+                <p className="text-xs font-semibold text-slate-800">Menu &amp; Service Highlights</p>
                 <ul className="space-y-1.5 text-sm text-slate-600 list-disc pl-5">
                   {product.highlights.map((h) => (
                     <li key={h}>{h}</li>
@@ -329,7 +329,7 @@ export function ProductDetailPage() {
       {related.length > 0 && (
         <section className="pt-8 border-t border-slate-200 space-y-5">
           <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
-            More Outfits from {section?.name || 'Shankar Mall'}
+            More Packages from {section?.name || 'Our Kitchen'}
           </h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {related.map((item, idx) => (

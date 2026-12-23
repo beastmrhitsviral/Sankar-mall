@@ -125,7 +125,7 @@ test('zero-login fashion booking generates 4-digit pickupCode even without phone
         price: 1349,
         mrp: 1899,
         image:
-          'https://images.unsplash.com/photo-1580657018950-c7f7d6a6d990?auto=format&fit=crop&w=800&q=80',
+          'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=800&q=82',
         quantity: 2,
       },
     ],
@@ -154,7 +154,7 @@ test('zero-login fashion booking generates 4-digit pickupCode even without phone
   if (readyRecord) {
     const notifyUrl = buildCustomerNotifyWhatsAppUrl(readyRecord);
     assert.ok(notifyUrl.includes(booking.pickupCode));
-    assert.ok(decodeURIComponent(notifyUrl).includes('PACKED & READY FOR PICKUP'));
+    assert.ok(decodeURIComponent(notifyUrl).includes('PACKED & READY'));
   }
 
   const afterCompleted = updateBookingStatus(booking.id, 'Completed');
@@ -185,15 +185,15 @@ test('calculateBagSummary and addCustomProduct with size-wise pricing work clean
   assert.equal(summary.savings, 1000);
 
   const initialCount = loadProducts().length;
-  assert.equal(initialCount, 20);
+  assert.equal(initialCount, 8);
 
   const created = addCustomProduct({
-    name: 'Bandhgala Velvet Blazer',
-    brand: 'Shankar Heritage',
+    name: 'Royal Sangeet Live Chaat Package',
+    brand: 'Royal Feast Catering',
     sectionSlug: 'festive-winter',
     price: 3999,
     mrp: 5499,
-    unit: 'Poly-Velvet Blend',
+    unit: '50 Guests',
     variants: ['M', 'L', 'XL'],
     sizes: [
       { size: 'M', price: 3799, mrp: 5299, inStock: true },
@@ -202,14 +202,14 @@ test('calculateBagSummary and addCustomProduct with size-wise pricing work clean
     ],
     inStock: true,
     image:
-      'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80',
-    description: 'Tailored velvet bandhgala jacket for wedding evenings.',
+      'https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?auto=format&fit=crop&w=800&q=82',
+    description: 'Royal catering dessert and live counter setup for wedding evenings.',
     aisleLocation: '3rd Floor · Festive Collections',
     highlights: ['Structured shoulder'],
   });
 
   const nextProducts = loadProducts();
-  assert.equal(nextProducts.length, 21);
+  assert.equal(nextProducts.length, 9);
   assert.equal(nextProducts[0].id, created.id);
   assert.equal(nextProducts[0].sizes?.length, 3);
   assert.equal(nextProducts[0].sizes?.[2].inStock, false);
@@ -266,18 +266,18 @@ test('QR matrix generator produces valid 21x21 grid with finder squares', () => 
   assert.equal(matrix[1][1], false);
 });
 
-test('searchProducts matches fashion queries and retains out-of-stock garments', () => {
+test('searchProducts matches catering queries and retains out-of-stock packages', () => {
   resetMemoryStorageForTests();
   toggleProductStock('prod-5', false);
   const products = loadProducts();
 
-  const sareeResults = searchProducts(products, 'banarasi saree');
-  const outItem = sareeResults.find((p) => p.id === 'prod-5');
-  assert.ok(outItem, 'Out of stock saree should still appear in search results');
+  const tandoorResults = searchProducts(products, 'tandoor kebab');
+  const outItem = tandoorResults.find((p) => p.id === 'prod-5');
+  assert.ok(outItem, 'Out of stock catering package should still appear in search results');
   assert.equal(outItem?.inStock, false);
 
-  const denimResults = searchProducts(products, 'jeans');
-  assert.ok(denimResults.length >= 2);
+  const liveCounterResults = searchProducts(products, 'live counter');
+  assert.ok(liveCounterResults.length >= 2);
 });
 
 test('cart starts empty by default, supports adding when items are already in cart, and prevents duplicate or corrupt entries', () => {
@@ -702,6 +702,60 @@ test('applyOneTimeOrdersAndCartReset clears stale cart and orders once while pre
   assert.equal(loadBag().length, 1);
   assert.equal(loadBookings().length, 1);
   assert.equal(loadDeviceOrderIds().length, 1);
+});
+
+test('validateBookingCustomerInput enforces required exact event address, email, and phone', () => {
+  assert.match(
+    validateBookingCustomerInput({
+      customerName: 'Riya Verma',
+      eventAddress: '   ',
+      requireEventAddress: true,
+      customerEmail: 'riya@gmail.com',
+      requireEmail: true,
+      phone: '9876543210',
+      requirePhone: true,
+    }) || '',
+    /event address/i
+  );
+
+  assert.match(
+    validateBookingCustomerInput({
+      customerName: 'Riya Verma',
+      eventAddress: '24 Shastri Nagar, Dhanbad',
+      requireEventAddress: true,
+      customerEmail: '',
+      requireEmail: true,
+      phone: '9876543210',
+      requirePhone: true,
+    }) || '',
+    /email/i
+  );
+
+  assert.match(
+    validateBookingCustomerInput({
+      customerName: 'Riya Verma',
+      eventAddress: '24 Shastri Nagar, Dhanbad',
+      requireEventAddress: true,
+      customerEmail: 'riya@gmail.com',
+      requireEmail: true,
+      phone: '',
+      requirePhone: true,
+    }) || '',
+    /phone/i
+  );
+
+  assert.equal(
+    validateBookingCustomerInput({
+      customerName: 'Riya Verma',
+      eventAddress: '24 Shastri Nagar, Dhanbad',
+      requireEventAddress: true,
+      customerEmail: 'riya@gmail.com',
+      requireEmail: true,
+      phone: '9876543210',
+      requirePhone: true,
+    }),
+    null
+  );
 });
 
 
