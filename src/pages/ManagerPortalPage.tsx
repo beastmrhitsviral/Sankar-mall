@@ -27,6 +27,7 @@ import {
 import { computeIsLiveEmailEnabled } from '../lib/mallConfig';
 import { BookingRecord, OrderStatus } from '../lib/types';
 import { CloudPublishBanner } from '../components/CloudPublishBanner';
+import { EmailStatusToast } from '../components/EmailStatusToast';
 import { LiveDealsManagerPanel } from '../components/LiveDealsManagerPanel';
 import { ManageOrderCard } from '../components/ManageOrderCard';
 import { ManageProductsPanel } from '../components/ManageProductsPanel';
@@ -591,8 +592,8 @@ export function ManagerPortalPage() {
                   </p>
                   <p>
                     {draftIsLiveEmailEnabled
-                      ? 'All real mall fields are valid. Saving switches packed/ready orders to send via /api/send-order-ready-email (configure GMAIL_USER and GMAIL_APP_PASSWORD in server Secrets).'
-                      : 'Sample mode stays active while any real mall contact field is blank or still uses a placeholder value.'}
+                      ? 'Real mall email and phone are saved. Saving switches packed/ready orders to send via /api/send-order-ready-email (configure GMAIL_USER and GMAIL_APP_PASSWORD in server environment variables).'
+                      : 'Sample mode stays active until a real (non-placeholder) mall email and phone number are saved. Default mall name and address are used if left blank.'}
                   </p>
                 </div>
 
@@ -714,6 +715,7 @@ export function ManagerPortalPage() {
           </section>
         )}
       </div>
+      <EmailStatusToast />
     </div>
   );
 }

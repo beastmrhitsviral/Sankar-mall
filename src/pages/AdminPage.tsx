@@ -11,6 +11,7 @@ import {
 } from '../lib/bookingStore';
 import { OrderStatus } from '../lib/types';
 import { CloudPublishBanner } from '../components/CloudPublishBanner';
+import { EmailStatusToast } from '../components/EmailStatusToast';
 import { LiveDealsManagerPanel } from '../components/LiveDealsManagerPanel';
 import { ManageOrderCard } from '../components/ManageOrderCard';
 import { ManageProductsPanel } from '../components/ManageProductsPanel';
@@ -261,6 +262,7 @@ export function AdminPage() {
           )}
         </div>
       )}
+      <EmailStatusToast />
     </div>
   );
 }

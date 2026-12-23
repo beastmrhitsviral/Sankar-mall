@@ -119,23 +119,43 @@ function normalizeItems(raw: unknown): OrderEmailItem[] {
 }
 
 function isLiveMallConfigComplete(params: {
-  mallName: string;
   mallPhone: string;
   mallEmail: string;
-  mallAddress: string;
 }): boolean {
   const phoneDigits = params.mallPhone.replace(/\D/g, '');
   return (
-    !isPlaceholder(params.mallName) &&
-    params.mallName.length >= 2 &&
     !isPlaceholder(params.mallPhone) &&
     phoneDigits.length >= 10 &&
     phoneDigits.length <= 15 &&
     !isPlaceholder(params.mallEmail) &&
-    EMAIL_REGEX.test(params.mallEmail) &&
-    !isPlaceholder(params.mallAddress) &&
-    params.mallAddress.length >= 8
+    EMAIL_REGEX.test(params.mallEmail)
   );
+}
+
+function normalizeSecret(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw.trim().replace(/^["']|["']$/g, '').trim();
+}
+
+function readGmailCredentials(): {
+  gmailUser: string;
+  gmailAppPassword: string;
+  smtpConfigured: boolean;
+  gmailUserLooksValid: boolean;
+  appPasswordFormatValid: boolean;
+} {
+  const gmailUser = normalizeSecret(process.env.GMAIL_USER).trim();
+  const gmailAppPassword = normalizeSecret(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
+  const smtpConfigured = Boolean(gmailUser && gmailAppPassword);
+  const gmailUserLooksValid = EMAIL_REGEX.test(gmailUser);
+  const appPasswordFormatValid = /^[a-zA-Z]{16}$/.test(gmailAppPassword);
+  return {
+    gmailUser,
+    gmailAppPassword,
+    smtpConfigured,
+    gmailUserLooksValid,
+    appPasswordFormatValid,
+  };
 }
 
 async function createApp() {
@@ -145,10 +165,13 @@ async function createApp() {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     // Only expose boolean readiness, never credential values.
-    const smtpConfigured = Boolean(
-      process.env.GMAIL_USER?.trim() && process.env.GMAIL_APP_PASSWORD?.trim()
-    );
-    res.json({ ok: true, smtpConfigured });
+    const { smtpConfigured, gmailUserLooksValid, appPasswordFormatValid } = readGmailCredentials();
+    res.json({
+      ok: true,
+      smtpConfigured,
+      gmailUserLooksValid,
+      appPasswordFormatValid,
+    });
   });
 
   /**
@@ -186,14 +209,23 @@ async function createApp() {
       const subtotal = Math.max(0, Math.min(5000000, Math.round(Number(body.subtotal) || 0)));
       const items = normalizeItems(body.items);
 
-      const mallName =
+      const branch =
+        typeof body.branch === 'string' && body.branch.trim()
+          ? sanitizeHeader(body.branch, 120)
+          : '';
+      const rawMallName =
         typeof body.mallName === 'string' ? sanitizeHeader(body.mallName, 80) : '';
+      const mallName = rawMallName && !isPlaceholder(rawMallName) ? rawMallName : 'Shankar Mall';
       const mallPhone =
         typeof body.mallPhone === 'string' ? sanitizeHeader(body.mallPhone, 40) : '';
       const mallEmail =
         typeof body.mallEmail === 'string' ? body.mallEmail.trim().toLowerCase().slice(0, 160) : '';
-      const mallAddress =
+      const rawMallAddress =
         typeof body.mallAddress === 'string' ? sanitizeHeader(body.mallAddress, 320) : '';
+      const mallAddress =
+        rawMallAddress && !isPlaceholder(rawMallAddress)
+          ? rawMallAddress
+          : branch || 'Dhanbad Express Pickup Counter';
 
       if (!orderId || !customerEmail || !EMAIL_REGEX.test(customerEmail) || customerEmail.length > 160) {
         res.status(400).json({
@@ -211,26 +243,23 @@ async function createApp() {
         return;
       }
 
-      if (!isLiveMallConfigComplete({ mallName, mallPhone, mallEmail, mallAddress })) {
+      if (!isLiveMallConfigComplete({ mallPhone, mallEmail })) {
         res.status(200).json({
           ok: false,
           simulated: true,
           reason:
-            'Sample / Simulated Mode is active because real mall contact details are incomplete or still placeholders.',
+            'Sample / Simulated Mode is active because real mallEmail and mallPhone are missing or still placeholders.',
         });
         return;
       }
 
-      const gmailUser = (process.env.GMAIL_USER || '').trim();
-      const gmailAppPassword = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+      const { gmailUser, gmailAppPassword, smtpConfigured } = readGmailCredentials();
 
-      if (!gmailUser || !gmailAppPassword) {
-        res.status(200).json({
+      if (!smtpConfigured) {
+        res.status(500).json({
           ok: false,
-          simulated: false,
-          missingCredentials: true,
-          reason:
-            'Gmail SMTP credentials (GMAIL_USER and GMAIL_APP_PASSWORD) are not configured on the server yet.',
+          error:
+            'Missing server credentials: set GMAIL_USER and GMAIL_APP_PASSWORD in environment variables.',
         });
         return;
       }
@@ -320,9 +349,7 @@ async function createApp() {
       `;
 
       const transporter = nodemailer.createTransport({
-        host: 'smtp.gmail.com',
-        port: 465,
-        secure: true,
+        service: 'gmail',
         auth: {
           user: gmailUser,
           pass: gmailAppPassword,
@@ -345,17 +372,10 @@ async function createApp() {
         subject,
       });
     } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
-          ? err.code
-          : 'SMTP_ERROR';
-      console.error('Failed to send order-ready email:', code, err instanceof Error ? err.message : err);
-      res.status(502).json({
+      const message = err instanceof Error ? err.message : String(err || 'Failed to send email.');
+      res.status(500).json({
         ok: false,
-        error:
-          code === 'EAUTH'
-            ? 'Gmail rejected the login. Check GMAIL_USER and your 16-character Google App Password.'
-            : 'Unable to send email through Gmail SMTP. Please verify credentials and try again.',
+        error: message,
       });
     }
   });

@@ -153,6 +153,8 @@ interface StoreContextValue {
   siteSettings: SiteSettings;
   mallLiveConfig: MallLiveConfig;
   simulatedEmailLogs: SimulatedEmailLogEntry[];
+  emailToast: { id: number; type: 'success' | 'error' | 'info'; message: string } | null;
+  dismissEmailToast: () => void;
   confirmationModalOrder: StandardBooking | null;
   dismissConfirmationModal: () => void;
   isSectionsDrawerOpen: boolean;
@@ -287,6 +289,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [confirmationModalOrder, setConfirmationModalOrder] = useState<StandardBooking | null>(null);
   const [simulatedEmailLogs, setSimulatedEmailLogs] = useState<SimulatedEmailLogEntry[]>(() =>
     loadSimulatedEmailLogs()
+  );
+  const [emailToast, setEmailToast] = useState<{
+    id: number;
+    type: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
+
+  const dismissEmailToast = useCallback(() => {
+    setEmailToast(null);
+  }, []);
+
+  const showEmailToast = useCallback(
+    (type: 'success' | 'error' | 'info', message: string) => {
+      setEmailToast({ id: Date.now() + Math.floor(Math.random() * 1000), type, message });
+    },
+    []
   );
 
   const dismissConfirmationModal = useCallback(() => {
@@ -821,6 +839,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ).catch(() => {
           // Local state already updated
         });
+        showEmailToast('info', simulatedNote);
         return;
       }
 
@@ -867,6 +886,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             },
             pinToUse
           ).catch(() => {});
+          showEmailToast('success', sentNote);
         } else if (result.simulated) {
           const simulatedNote = 'Simulated: Packed notification queued';
           setLocalBookings(
@@ -885,11 +905,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             },
             pinToUse
           ).catch(() => {});
+          showEmailToast('info', simulatedNote);
         } else {
           const failNote =
-            result.reason ||
             result.error ||
-            'Live email pending server Gmail App Password setup.';
+            result.reason ||
+            'Failed to send order-ready email.';
           appendEmailLog({
             id: `fail-${Date.now()}-${booking.pickupCode}`,
             orderId: booking.id,
@@ -916,19 +937,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             },
             pinToUse
           ).catch(() => {});
+          showEmailToast('error', failNote);
         }
-      } catch {
-        const failNote = 'Unable to reach email server route. Check server status.';
+      } catch (err) {
+        const failNote =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Unable to reach email server route (/api/send-order-ready-email).';
         setLocalBookings(
           storeUpdateBookingNotificationState(booking.id, {
             emailNotificationStatus: 'live_failed',
-            emailNotificationNote: failNote,
+            emailNotificationNote: failNote.slice(0, 240),
             emailNotificationUpdatedAt: nowIso,
           })
         );
+        showEmailToast('error', failNote);
       }
     },
-    [appendEmailLog]
+    [appendEmailLog, showEmailToast]
   );
 
   const updateStatus = useCallback(
@@ -1485,6 +1511,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       siteSettings,
       mallLiveConfig,
       simulatedEmailLogs,
+      emailToast,
+      dismissEmailToast,
       confirmationModalOrder,
       dismissConfirmationModal,
       isSectionsDrawerOpen,
@@ -1538,6 +1566,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       siteSettings,
       mallLiveConfig,
       simulatedEmailLogs,
+      emailToast,
+      dismissEmailToast,
       confirmationModalOrder,
       dismissConfirmationModal,
       isSectionsDrawerOpen,

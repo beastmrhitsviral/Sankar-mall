@@ -132,8 +132,9 @@ export function isValidRealEmail(raw: string | undefined | null): boolean {
 
 /**
  * Gatekeeper that automatically computes `isLiveEmailEnabled`.
- * Returns `true` ONLY when mallName, mallPhone, mallEmail, and mallAddress are ALL
- * filled with real, non-placeholder values.
+ * Returns `true` whenever `mallPhone` and `mallEmail` are filled with real,
+ * non-placeholder values. Sensible defaults are used if `mallName` or `mallAddress`
+ * are left blank or unchanged.
  */
 export function computeIsLiveEmailEnabled(input: {
   mallName?: string | null;
@@ -141,27 +142,25 @@ export function computeIsLiveEmailEnabled(input: {
   mallEmail?: string | null;
   mallAddress?: string | null;
 }): boolean {
-  const nameOk = !isPlaceholderValue(input.mallName) && (input.mallName ?? '').trim().length >= 2;
   const phoneOk = isValidRealPhone(input.mallPhone);
   const emailOk = isValidRealEmail(input.mallEmail);
-  const addressOk =
-    !isPlaceholderValue(input.mallAddress) && (input.mallAddress ?? '').trim().length >= 8;
-
-  return nameOk && phoneOk && emailOk && addressOk;
+  return phoneOk && emailOk;
 }
 
 /**
  * Auto-Attach Failsafe resolver: derives the active MallLiveConfig from store settings
  * (or any partial override), automatically enabling live email notifications the moment
- * complete real mall contact info is supplied anywhere.
+ * real mallEmail and mallPhone are supplied anywhere.
  */
 export function resolveMallLiveConfig(
   settings?: Partial<Pick<SiteSettings, 'mallName' | 'mallPhone' | 'mallEmail' | 'mallAddress'>> | null
 ): MallLiveConfig {
-  const mallName = (settings?.mallName ?? DEFAULT_MALL_LIVE_CONFIG.mallName).trim() || DEFAULT_MALL_LIVE_CONFIG.mallName;
+  const rawName = (settings?.mallName ?? '').trim();
+  const mallName = rawName && !isPlaceholderValue(rawName) ? rawName : DEFAULT_MALL_LIVE_CONFIG.mallName;
   const mallPhone = (settings?.mallPhone ?? '').trim();
   const mallEmail = (settings?.mallEmail ?? '').trim() || DEFAULT_MALL_LIVE_CONFIG.mallEmail;
-  const mallAddress = (settings?.mallAddress ?? '').trim();
+  const rawAddress = (settings?.mallAddress ?? '').trim();
+  const mallAddress = rawAddress && !isPlaceholderValue(rawAddress) ? rawAddress : '';
 
   return {
     mallName,

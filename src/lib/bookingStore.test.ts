@@ -571,6 +571,16 @@ test('mallConfig defaults to Sample Mode and auto-computes isLiveEmailEnabled on
     mallAddress: 'Hari Mandir Road, Hirapur, Dhanbad 826001',
   });
   assert.equal(resolved.isLiveEmailEnabled, true);
+
+  // Sensible defaults allow live emails whenever real mallEmail and mallPhone are saved
+  const minimalReal = resolveMallLiveConfig({
+    mallName: '',
+    mallPhone: '+91 98351 22334',
+    mallEmail: 'orders@veyrozmall.in',
+    mallAddress: '',
+  });
+  assert.equal(minimalReal.isLiveEmailEnabled, true);
+  assert.equal(minimalReal.mallName, 'Shankar Mall');
 });
 
 test('customer email validation, booking persistence, payload formatting, and notification status updates work cleanly', () => {
