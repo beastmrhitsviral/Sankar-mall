@@ -234,16 +234,20 @@ export function HomePage() {
             className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white via-white/75 to-transparent z-[15] pointer-events-none"
           />
 
-          {/* Top-only LIVE DEALS bar when live deals are active */}
-          <LiveDealsTopBar onSelectBar={scrollToFlashDeals} className="pt-3 sm:pt-4 md:absolute md:inset-x-0 md:top-0 md:pt-5 z-20" />
+          {/* Top-only LIVE DEALS bar pinned strictly to the top when live deals are active */}
+          <LiveDealsTopBar onSelectBar={scrollToFlashDeals} className="absolute inset-x-0 top-0 pt-3 sm:pt-4 md:pt-5 z-30" />
 
           <motion.div
             style={{ y: heroContentY }}
             className={`relative z-20 max-w-[1280px] mx-auto px-4 text-center pb-16 sm:pb-12 will-change-transform ${
-              hasActiveDeals ? 'pt-6 sm:pt-10 md:pt-12' : 'pt-10 sm:pt-14 md:pt-12'
+              hasActiveDeals ? 'pt-24 sm:pt-24 md:pt-24' : 'pt-10 sm:pt-14 md:pt-12'
             }`}
           >
-            <div className="max-w-4xl md:max-w-2xl lg:max-w-4xl mx-auto text-center flex flex-col items-center space-y-4 sm:space-y-5 -mt-12 sm:-mt-28 lg:mt-0">
+            <div
+              className={`max-w-4xl md:max-w-2xl lg:max-w-4xl mx-auto text-center flex flex-col items-center space-y-4 sm:space-y-5 ${
+                hasActiveDeals ? 'mt-0' : '-mt-12 sm:-mt-28 lg:mt-0'
+              }`}
+            >
               <p className="text-xs sm:text-sm font-semibold text-amber-300 tracking-wide">
                 {siteSettings.announcementBanner}
               </p>

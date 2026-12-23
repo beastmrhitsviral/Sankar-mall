@@ -306,24 +306,30 @@ export function LiveDealsTopBar({
 
   const tickerDeal = activeDeals[tickerIndex] || activeDeals[0];
   const tickerCountdown = getCountdownParts(tickerDeal.endsAt, nowMs);
+  const positioningClass = className.includes('absolute') || className.includes('fixed') || className.includes('sticky')
+    ? ''
+    : 'relative';
 
   return (
-    <div className={`max-w-[1280px] mx-auto px-4 sm:px-6 relative z-20 ${className}`}>
+    <div
+      data-testid="live-deals-top-bar"
+      className={`max-w-[1280px] mx-auto px-3.5 sm:px-6 ${positioningClass} z-30 ${className}`}
+    >
       <motion.button
         type="button"
         onClick={onSelectBar}
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        aria-label="Live Deals active — scroll to deal offers"
-        className="w-full md:max-w-3xl md:mx-auto relative overflow-hidden rounded-2xl sm:rounded-full bg-gradient-to-r from-[#0B173D] via-[#1E3A8A] to-[#0B173D] border border-amber-400/55 shadow-md shadow-blue-950/20 px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-white text-left cursor-pointer hover:border-amber-300 transition-colors"
+        aria-label={`Live Deals active: ${tickerDeal.title} — tap to view deal offers`}
+        className="w-full md:max-w-3xl md:mx-auto relative overflow-hidden rounded-2xl sm:rounded-full bg-gradient-to-r from-[#0B173D] via-[#1E3A8A] to-[#0B173D] border border-amber-400/55 shadow-md shadow-blue-950/25 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 sm:gap-3 text-white text-left cursor-pointer hover:border-amber-300 transition-colors"
       >
         <div
           aria-hidden="true"
           className="deal-shimmer-layer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-amber-200/25 to-transparent"
         />
 
-        <div className="relative flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <div className="relative flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <motion.span
             animate={{ scale: [1, 1.15, 1], opacity: [1, 0.85, 1] }}
             transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
@@ -331,17 +337,34 @@ export function LiveDealsTopBar({
           >
             <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />
           </motion.span>
-          <span className="font-display text-[11px] sm:text-sm font-extrabold tracking-wide text-amber-300 uppercase whitespace-nowrap shrink-0">
-            LIVE DEALS
-          </span>
-          <span className="hidden md:inline text-blue-200/80">•</span>
-          <span className="hidden md:inline text-xs font-medium text-blue-100 truncate">
-            {activeDeals.length} active {activeDeals.length === 1 ? 'offer' : 'offers'} · Tap to view
-          </span>
+          <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="font-display text-[10px] sm:text-xs font-extrabold tracking-wide text-amber-300 uppercase whitespace-nowrap">
+                LIVE DEALS
+              </span>
+              {activeDeals.length > 1 && (
+                <span className="text-[10px] text-blue-200/90 font-semibold whitespace-nowrap">
+                  ({tickerIndex + 1}/{activeDeals.length})
+                </span>
+              )}
+            </div>
+            <span className="hidden sm:inline text-blue-200/70 shrink-0">•</span>
+            <span
+              data-testid="live-deals-top-bar-title"
+              className="text-[11px] sm:text-xs font-semibold text-white truncate"
+            >
+              {tickerDeal.title}
+            </span>
+            {tickerDeal.badgeText && (
+              <span className="hidden md:inline-block px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/40 text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0">
+                {tickerDeal.badgeText}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-blue-100">
+          <span className="hidden lg:inline-flex items-center gap-1 text-xs font-semibold text-blue-100">
             <Clock className="w-3.5 h-3.5 text-amber-300" />
             <span>Ends in</span>
           </span>

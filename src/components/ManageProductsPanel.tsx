@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -8,14 +8,13 @@ import {
   Edit3,
   Layers,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatINR } from '../lib/bookingStore';
-import { SECTIONS } from '../lib/catalog';
+import { SECTIONS, searchProducts } from '../lib/catalog';
 import {
   CLOTHING_SIZE_PRESETS,
   getProductSizes,
@@ -239,18 +238,17 @@ export function ManageProductsPanel() {
     editClothingProduct,
     addProduct,
     deleteProduct,
-    resetClothingDemoCatalog,
   } = useStore();
 
   const [isPanelExpanded, setIsPanelExpanded] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [sectionFilter, setSectionFilter] = useState<'all' | SectionSlug>('all');
   const [sizeFilter, setSizeFilter] = useState<string>('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'in-stock' | 'out-of-stock'>('all');
-
-  // Demo Reset state
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
 
   // Quick inline price edit
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
@@ -272,7 +270,6 @@ export function ManageProductsPanel() {
   const [newImageDataUrl, setNewImageDataUrl] = useState('');
   const [newImageFileName, setNewImageFileName] = useState('');
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // Edit Clothing & Size Prices Drawer state
   const [editingDrawerProduct, setEditingDrawerProduct] = useState<Product | null>(null);
@@ -294,9 +291,30 @@ export function ManageProductsPanel() {
     return Array.from(set);
   }, [products]);
 
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
+        setIsSearchDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, []);
+
+  const relatableMatches = useMemo(
+    () => (searchQuery.trim().length > 0 ? searchProducts(products, searchQuery) : []),
+    [products, searchQuery]
+  );
+
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return products.filter((p) => {
+    if (selectedProductId) {
+      return products.filter((p) => p.id === selectedProductId);
+    }
+    const base = searchQuery.trim().length > 0 ? relatableMatches : products;
+    return base.filter((p) => {
       const matchesSection = sectionFilter === 'all' || p.sectionSlug === sectionFilter;
       const matchesStock =
         stockFilter === 'all' ||
@@ -304,14 +322,26 @@ export function ManageProductsPanel() {
       const pSizes = getProductSizes(p);
       const matchesSize =
         sizeFilter === 'all' || pSizes.some((s) => s.size === sizeFilter && s.inStock);
-      const matchesQuery =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        pSizes.some((s) => s.size.toLowerCase().includes(q));
-      return matchesSection && matchesStock && matchesSize && matchesQuery;
+      return matchesSection && matchesStock && matchesSize;
     });
-  }, [products, searchQuery, sectionFilter, sizeFilter, stockFilter]);
+  }, [
+    products,
+    relatableMatches,
+    searchQuery,
+    sectionFilter,
+    selectedProductId,
+    sizeFilter,
+    stockFilter,
+  ]);
+
+  const handleSelectSuggestion = (item: Product) => {
+    setSelectedProductId(item.id);
+    setSearchQuery(item.name);
+    setSectionFilter('all');
+    setSizeFilter('all');
+    setStockFilter('all');
+    setIsSearchDropdownOpen(false);
+  };
 
   const openEditDrawer = (product: Product) => {
     setEditingDrawerProduct(product);
@@ -405,22 +435,6 @@ export function ManageProductsPanel() {
     window.setTimeout(() => setStatusBanner(null), 3200);
   };
 
-  const handleResetDemoCatalog = async () => {
-    setIsResetting(true);
-    setErrorBanner(null);
-    try {
-      const res = await resetClothingDemoCatalog();
-      setConfirmResetOpen(false);
-      setStatusBanner(
-        `Reset complete: cleared ${res.softDeletedCount} legacy records and loaded ${res.loadedCount} clothing items with size-wise pricing directly into Firestore.`
-      );
-      window.setTimeout(() => setStatusBanner(null), 5000);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Failed to reset clothing demo catalog.');
-    } finally {
-      setIsResetting(false);
-    }
-  };
 
   return (
     <section className="space-y-4">
@@ -440,7 +454,7 @@ export function ManageProductsPanel() {
               Clothing Inventory &amp; Size Manager ({products.length})
             </h2>
             <p className="text-xs text-slate-500">
-              Manage sizes, prices, stock toggles, and Firestore clothing demo migration.
+              Manage sizes, prices, and stock toggles synced live with Firestore.
             </p>
           </div>
           <ChevronDown
@@ -451,38 +465,6 @@ export function ManageProductsPanel() {
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!confirmResetOpen ? (
-            <button
-              type="button"
-              onClick={() => setConfirmResetOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Reset &amp; Load Clothing Demo Catalog</span>
-            </button>
-          ) : (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200">
-              <span className="text-xs font-semibold text-rose-800">
-                Replace old items with 20 clothing items?
-              </span>
-              <button
-                type="button"
-                disabled={isResetting}
-                onClick={() => void handleResetDemoCatalog()}
-                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-              >
-                {isResetting ? 'Syncing...' : 'Confirm Reset'}
-              </button>
-              <button
-                type="button"
-                disabled={isResetting}
-                onClick={() => setConfirmResetOpen(false)}
-                className="px-2 py-1 rounded-lg text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
 
           <motion.button
             type="button"
@@ -506,14 +488,6 @@ export function ManageProductsPanel() {
         </div>
       )}
 
-      {errorBanner && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800"
-        >
-          {errorBanner}
-        </div>
-      )}
 
       {isPanelExpanded && (
         <div className="space-y-4">
@@ -631,20 +605,126 @@ export function ManageProductsPanel() {
           )}
 
           {/* Filter & Bulk Action Toolbar */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
+          <div ref={searchContainerRef} className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="relative flex items-center">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none shrink-0" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   enterKeyHint="search"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => {
+                    if (searchQuery.trim().length > 0) setIsSearchDropdownOpen(true);
+                  }}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSelectedProductId(null);
+                    setSearchQuery(next);
+                    setIsSearchDropdownOpen(next.trim().length > 0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setIsSearchDropdownOpen(false);
+                    }
+                  }}
                   placeholder="Filter garments, brands, sizes..."
                   aria-label="Filter clothing items"
-                  className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-300 bg-white text-sm outline-none focus:border-[#1E3A8A]"
+                  aria-expanded={isSearchDropdownOpen && searchQuery.trim().length > 0}
+                  aria-controls="manage-products-search-suggestions"
+                  autoComplete="off"
+                  className="w-full h-10 pl-9 pr-9 rounded-xl border border-slate-300 focus:border-[#1E3A8A] bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedProductId(null);
+                      setSearchQuery('');
+                      setIsSearchDropdownOpen(false);
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Clear search text"
+                    className="absolute right-2 w-6 h-6 rounded-full inline-flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
+
+              <AnimatePresence>
+                {isSearchDropdownOpen && searchQuery.trim().length > 0 && (
+                  <motion.div
+                    id="manage-products-search-suggestions"
+                    role="region"
+                    aria-label="Matching outfits"
+                    data-testid="manage-search-suggestions"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="sm:col-span-2 lg:col-span-4 sm:order-last rounded-2xl bg-white border border-slate-200 shadow-lg overflow-hidden"
+                  >
+                    <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-700">
+                        Matching Styles ({relatableMatches.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsSearchDropdownOpen(false)}
+                        className="text-xs font-semibold text-[#1E3A8A] hover:underline cursor-pointer"
+                      >
+                        Done
+                      </button>
+                    </div>
+
+                    {relatableMatches.length === 0 ? (
+                      <div className="p-4 text-xs sm:text-sm text-slate-500">
+                        No direct matches for &ldquo;{searchQuery.trim()}&rdquo;.
+                      </div>
+                    ) : (
+                      <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                        {relatableMatches.slice(0, 6).map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectSuggestion(item)}
+                              className="w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 transition-colors cursor-pointer"
+                            >
+                              <ResilientImage
+                                src={item.image}
+                                alt={item.name}
+                                loading="lazy"
+                                className={`w-11 h-11 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-200/70 ${
+                                  !item.inStock ? 'opacity-65 grayscale-[25%]' : ''
+                                }`}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-semibold text-slate-900 truncate">
+                                  {item.name}
+                                </p>
+                                <p className="text-xs text-slate-500 truncate">
+                                  {item.brand} · {item.unit}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {!item.inStock && (
+                                  <span className="px-2 py-0.5 rounded-md bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-semibold">
+                                    Out of Stock
+                                  </span>
+                                )}
+                                <span className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                                  {formatINR(item.price)}
+                                </span>
+                              </div>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <select
                 aria-label="Filter by clothing section"

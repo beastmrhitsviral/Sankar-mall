@@ -432,7 +432,8 @@ export function LiveDealsManagerPanel() {
 
           <div className="space-y-1 sm:col-span-2">
             <label htmlFor="deal-title" className="block text-xs font-semibold text-slate-700">
-              Deal Title
+              Offer Name / Deal Title{' '}
+              <span className="font-normal text-slate-500">(shown in top Live Deals bar)</span>
             </label>
             <input
               id="deal-title"

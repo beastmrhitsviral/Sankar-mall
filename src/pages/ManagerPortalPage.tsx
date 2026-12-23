@@ -29,6 +29,7 @@ import { BookingRecord, OrderStatus } from '../lib/types';
 import { CloudPublishBanner } from '../components/CloudPublishBanner';
 import { EmailStatusToast } from '../components/EmailStatusToast';
 import { LiveDealsManagerPanel } from '../components/LiveDealsManagerPanel';
+import { LiveDealsTopBar } from '../components/LiveDealsSection';
 import { ManageOrderCard } from '../components/ManageOrderCard';
 import { ManageProductsPanel } from '../components/ManageProductsPanel';
 
@@ -246,6 +247,7 @@ export function ManagerPortalPage() {
       </header>
 
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8">
+        <LiveDealsTopBar onSelectBar={() => setActiveTab('deals')} className="!px-0 !max-w-none" />
         <CloudPublishBanner />
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
