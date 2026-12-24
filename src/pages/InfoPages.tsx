@@ -98,7 +98,7 @@ export function ContactPage() {
 const FAQ_ITEMS = [
   {
     q: 'Do I need a login or advance online payment to reserve catering slots?',
-    a: 'No. Enter your name, pick your kitchen hub and event slot, and receive a unique 4-digit Booking Code immediately. Confirm and pay via Cash, UPI, or Card when finalizing your menu with our catering desk.',
+    a: 'No. Enter your details, submit your booking, and receive a unique 4-digit Booking Code immediately. You will receive a call from the catering team after some time to finalize everything.',
   },
   {
     q: 'How do I confirm my catering booking at the kitchen desk?',
@@ -175,7 +175,7 @@ export function TermsPage() {
         1. Reserved catering packages and date slots are held under your 4-digit Booking Code at your selected Dhanbad kitchen hub until closing ({siteSettings.openingHours}).
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
-        2. Prices shown per plate tier or guest pack reflect live {siteSettings.mallName} catering rates; billing is completed via Cash, UPI, or Card after menu confirmation.
+        2. Prices shown per plate tier or guest pack reflect live {siteSettings.mallName} catering rates; final details are confirmed over a call with our catering team.
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
         3. Unconfirmed date-slot holds automatically release back to open booking availability without any fee.
@@ -190,7 +190,7 @@ export function PrivacyPage() {
     <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-5">
       <h1 className="font-display text-3xl font-bold text-slate-900">Privacy Policy</h1>
       <p className="text-sm text-slate-600 leading-relaxed">
-        {siteSettings.mallName} uses a zero-login 4-digit Booking Code system. Only your name, selected catering packages, kitchen hub, and event slot are saved so our kitchen team can prepare your order accurately.
+        {siteSettings.mallName} uses a zero-login 4-digit Booking Code system. Only your contact details, selected catering packages, and event address are saved so our catering team can call and prepare your order accurately.
       </p>
       <p className="text-sm text-slate-600 leading-relaxed">
         Phone numbers are completely optional and never published to public lists. We never store card numbers or require account passwords.

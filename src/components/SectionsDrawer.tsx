@@ -123,10 +123,10 @@ export function SectionsDrawer() {
                     Dhanbad Branches
                   </AnimatedLink>
                   <AnimatedLink to="/faq" onBeforeNavigate={close} className="hover:text-[#1E3A8A] py-1">
-                    Pickup FAQ
+                    Booking FAQ
                   </AnimatedLink>
                   <AnimatedLink to="/terms" onBeforeNavigate={close} className="hover:text-[#1E3A8A] py-1">
-                    Terms of Pickup
+                    Booking Terms
                   </AnimatedLink>
                   <AnimatedLink to="/privacy" onBeforeNavigate={close} className="hover:text-[#1E3A8A] py-1">
                     Privacy Policy

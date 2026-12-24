@@ -215,8 +215,8 @@ export function AdminPage() {
                 type="text"
                 value={pickupCodeQuery}
                 onChange={(e) => setPickupCodeQuery(e.target.value)}
-                placeholder="Search by customer name or pickup code"
-                aria-label="Search by customer name or pickup code"
+                placeholder="Search by customer name or booking code"
+                aria-label="Search by customer name or booking code"
                 className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-300 focus:border-[#1E3A8A] text-sm outline-none"
               />
             </div>
@@ -241,7 +241,7 @@ export function AdminPage() {
 
           {filteredBookings.length === 0 ? (
             <div className="p-10 text-center bg-white border border-slate-200 rounded-2xl text-sm text-slate-500">
-              No real customer orders found for that Pickup Code or status.
+              No real customer orders found for that Booking Code or status.
             </div>
           ) : (
             <div

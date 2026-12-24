@@ -208,10 +208,6 @@ async function createApp() {
           : 'Customer';
       const customerEmail =
         typeof body.customerEmail === 'string' ? body.customerEmail.trim().toLowerCase() : '';
-      const pickupSlot =
-        typeof body.pickupSlot === 'string' && body.pickupSlot.trim()
-          ? sanitizeHeader(body.pickupSlot, 60)
-          : 'Within 2 Hours';
       const subtotal = Math.max(0, Math.min(5000000, Math.round(Number(body.subtotal) || 0)));
       const items = normalizeItems(body.items);
 
@@ -221,7 +217,16 @@ async function createApp() {
           : '';
       const rawMallName =
         typeof body.mallName === 'string' ? sanitizeHeader(body.mallName, 80) : '';
-      const mallName = rawMallName && !isPlaceholder(rawMallName) ? rawMallName : 'Shankar Mall';
+      const lowerMallName = rawMallName.toLowerCase();
+      const isLegacyName =
+        lowerMallName === 'shankar mall' ||
+        lowerMallName === 'veyrozzmalls' ||
+        lowerMallName === 'veyrozzmall' ||
+        lowerMallName === 'veyrozmalls';
+      const mallName =
+        rawMallName && !isPlaceholder(rawMallName) && !isLegacyName
+          ? rawMallName
+          : 'veyrozcatrin';
       const mallPhone =
         typeof body.mallPhone === 'string' ? sanitizeHeader(body.mallPhone, 40) : '';
       const mallEmail =
@@ -231,7 +236,7 @@ async function createApp() {
       const mallAddress =
         rawMallAddress && !isPlaceholder(rawMallAddress)
           ? rawMallAddress
-          : branch || 'Dhanbad Express Pickup Counter';
+          : branch || 'Dhanbad Kitchen Hub';
 
       if (!orderId || !customerEmail || !EMAIL_REGEX.test(customerEmail) || customerEmail.length > 160) {
         res.status(400).json({
@@ -314,19 +319,19 @@ async function createApp() {
         : [
             `Hello ${customerName},`,
             ``,
-            `Your order (#${orderId}) is packed and ready for pickup at ${mallName}.`,
-            pickupCode ? `Express Pickup PIN: ${pickupCode}` : '',
-            `Pickup Window: ${pickupSlot}`,
+            `Your catering booking (#${orderId}) is confirmed and ready with ${mallName}.`,
+            pickupCode ? `Booking Code: ${pickupCode}` : '',
             ``,
-            `Order Summary:`,
+            `Booking Summary:`,
             ...itemTextLines,
             ``,
-            `Total Payable at Counter: Rs. ${subtotal}`,
+            `Total Amount: Rs. ${subtotal}`,
             ``,
-            `Pickup Address: ${mallAddress}`,
-            `For directions or help, contact: ${mallPhone}`,
+            `Venue / Hub Address: ${mallAddress}`,
+            `For help, contact: ${mallPhone}`,
             ``,
-            `Thank you for shopping at ${mallName}!`,
+            `You will receive a call from the catering team shortly.`,
+            `Thank you for booking with ${mallName}!`,
           ]
             .filter(Boolean)
             .join('\n');
@@ -337,7 +342,7 @@ async function createApp() {
           <tr>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:14px;">
               <strong>${escapeHtml(item.name)}</strong><br/>
-              <span style="color:#475569;font-size:12px;">${isBookingConfirmation ? 'Package' : 'Size'}: ${escapeHtml(item.variant)} &middot; Qty: ${item.quantity}</span>
+              <span style="color:#475569;font-size:12px;">Package: ${escapeHtml(item.variant)} &middot; Qty: ${item.quantity}</span>
             </td>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:14px;text-align:right;font-family:monospace;">
               Rs. ${item.price * item.quantity}
@@ -369,13 +374,13 @@ async function createApp() {
                 ${
                   isBookingConfirmation
                     ? `Your catering booking (<strong>#${escapeHtml(orderId)}</strong>) has been received. You'll receive a confirmation call from the catering team shortly.`
-                    : `Your order (<strong>#${escapeHtml(orderId)}</strong>) is packed and ready for collection at our Express Counter.`
+                    : `Your catering booking (<strong>#${escapeHtml(orderId)}</strong>) has been received and confirmed. You will receive a call from the catering team shortly.`
                 }
               </p>
               ${
                 pickupCode
                   ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px 16px;margin-bottom:18px;">
-                      <p style="margin:0;font-size:11px;color:#1E3A8A;text-transform:uppercase;font-weight:700;letter-spacing:0.05em;">${isBookingConfirmation ? 'Booking Code' : 'Pickup PIN'}</p>
+                      <p style="margin:0;font-size:11px;color:#1E3A8A;text-transform:uppercase;font-weight:700;letter-spacing:0.05em;">Booking Code</p>
                       <p style="margin:4px 0 0;font-size:24px;font-weight:800;font-family:monospace;color:#0f172a;letter-spacing:0.16em;">${escapeHtml(pickupCode)}</p>
                     </div>`
                   : ''
@@ -383,7 +388,7 @@ async function createApp() {
               <table style="width:100%;border-collapse:collapse;margin-bottom:16px;">
                 ${itemHtmlRows}
                 <tr>
-                  <td style="padding:10px;font-size:14px;font-weight:700;color:#0f172a;">${isBookingConfirmation ? 'Total Amount' : 'Total Payable at Counter'}</td>
+                  <td style="padding:10px;font-size:14px;font-weight:700;color:#0f172a;">Total Amount</td>
                   <td style="padding:10px;font-size:15px;font-weight:700;color:#1E3A8A;text-align:right;font-family:monospace;">Rs. ${subtotal}</td>
                 </tr>
               </table>
@@ -393,9 +398,8 @@ async function createApp() {
                     ? `<p style="margin:0 0 6px;"><strong>Event Address:</strong> ${escapeHtml(eventAddress)}</p>
                        ${customerPhone ? `<p style="margin:0 0 6px;"><strong>Phone Number:</strong> ${escapeHtml(customerPhone)}</p>` : ''}
                        <p style="margin:0;"><strong>Email:</strong> ${escapeHtml(customerEmail)}</p>`
-                    : `<p style="margin:0 0 6px;"><strong>Pickup Window:</strong> ${escapeHtml(pickupSlot)}</p>
-                       <p style="margin:0 0 6px;"><strong>Address:</strong> ${escapeHtml(mallAddress)}</p>
-                       <p style="margin:0;"><strong>Directions / Help:</strong> ${escapeHtml(mallPhone)}</p>`
+                    : `<p style="margin:0 0 6px;"><strong>Address:</strong> ${escapeHtml(mallAddress)}</p>
+                       <p style="margin:0;"><strong>Help / Contact:</strong> ${escapeHtml(mallPhone)}</p>`
                 }
               </div>
             </div>

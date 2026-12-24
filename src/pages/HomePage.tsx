@@ -427,7 +427,7 @@ export function HomePage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Cash / UPI / Card at Booking Desk</span>
+                <span>Receive a call from the catering team</span>
               </span>
             </div>
           </div>

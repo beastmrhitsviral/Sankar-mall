@@ -6,7 +6,6 @@ import { useMotionNav } from '../context/MotionNavContext';
 import {
   calculateBagSummary,
   formatINR,
-  PAYMENT_MODE_LABEL,
   validateBookingCustomerInput,
 } from '../lib/bookingStore';
 import { validateCustomerEmail } from '../lib/mallConfig';
@@ -18,12 +17,6 @@ import { ResilientImage } from './ResilientImage';
 const BRANCHES: BranchName[] = [
   'Hirapur - Hari Mandir Road',
   'Rangatand - Near Railway Station',
-];
-
-const PICKUP_SLOTS: PickupSlot[] = [
-  'Within 2 Hours',
-  'Today Evening 5-8 PM',
-  'Tomorrow Morning',
 ];
 
 export function BagDrawer() {
@@ -50,7 +43,7 @@ export function BagDrawer() {
   const [emailInlineError, setEmailInlineError] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [branch, setBranch] = useState<BranchName>('Hirapur - Hari Mandir Road');
-  const [pickupSlot, setPickupSlot] = useState<PickupSlot>('Within 2 Hours');
+  const [pickupSlot] = useState<PickupSlot>('Within 2 Hours');
   const [error, setError] = useState<string | null>(null);
 
   const pendingItems = useMemo(
@@ -137,7 +130,7 @@ export function BagDrawer() {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 35, stiffness: 400, mass: 0.78 }}
-            aria-label="Pickup Bag and Quick-Book Drawer"
+            aria-label="Catering Bag Drawer"
             className="relative w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col z-10 will-change-transform transform-gpu"
           >
             <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
@@ -147,14 +140,14 @@ export function BagDrawer() {
                 </h2>
                 <p className="text-xs text-slate-500">
                   {lastCreatedPass
-                    ? 'Show or tell this 4-digit Booking Code at the Catering Desk'
+                    ? 'Receive a call from the catering team after some time'
                     : `${bagSummary.itemCount} ${bagSummary.itemCount === 1 ? 'package' : 'packages'} saved on this device`}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={closeDrawer}
-                aria-label="Close pickup bag"
+                aria-label="Close catering bag"
                 className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -309,7 +302,7 @@ export function BagDrawer() {
                                   )}
                                   {item.orderPickupCode && (
                                     <span className="font-mono text-[11px] font-bold text-[#1E3A8A] bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded-md tabular-nums">
-                                      PIN {item.orderPickupCode}
+                                      Code {item.orderPickupCode}
                                     </span>
                                   )}
                                 </div>
@@ -588,26 +581,12 @@ export function BagDrawer() {
                             </div>
                           </fieldset>
 
-                          <div className="space-y-1.5">
-                            <label htmlFor="bag-slot" className="block text-xs font-semibold text-slate-700">
-                              Preferred Slot
-                            </label>
-                            <select
-                              id="bag-slot"
-                              value={pickupSlot}
-                              onChange={(e) => setPickupSlot(e.target.value as PickupSlot)}
-                              className="w-full h-10 px-3 rounded-lg border border-slate-300 focus:border-[#1E3A8A] text-sm bg-white outline-none"
-                            >
-                              {PICKUP_SLOTS.map((slot) => (
-                                <option key={slot} value={slot}>
-                                  {slot}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 text-xs text-slate-800">
-                            <span className="font-semibold">Payment Mode:</span> {PAYMENT_MODE_LABEL}
+                          <div
+                            data-testid="catering-call-notice"
+                            className="p-3.5 rounded-lg bg-amber-50/70 border border-amber-200 text-xs font-medium text-slate-800 flex items-center gap-2"
+                          >
+                            <Phone className="w-4 h-4 text-amber-700 shrink-0" />
+                            <span>Receive a call from the catering team after some time.</span>
                           </div>
 
                           <button

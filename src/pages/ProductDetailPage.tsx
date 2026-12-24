@@ -308,7 +308,7 @@ export function ProductDetailPage() {
               </p>
               <p className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>4-Digit Booking Code · Pay Cash / UPI / Card upon confirmation</span>
+                <span>4-Digit Booking Code · Receive a call from the catering team after some time</span>
               </p>
             </div>
 

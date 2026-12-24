@@ -6,7 +6,7 @@ import { AnimatedLink } from './AnimatedLink';
 function renderBrandName(mallName: string) {
   const parts = mallName.trim().split(/\s+/).filter(Boolean);
   if (parts.length <= 1) {
-    return <span className="text-[#1E3A8A]">{parts[0] || 'Shankar'}</span>;
+    return <span className="text-[#1E3A8A]">{parts[0] || 'veyrozcatrin'}</span>;
   }
   const [first, ...rest] = parts;
   return (
@@ -50,7 +50,7 @@ export function Footer() {
             </p>
             <p className="flex items-center gap-2 font-mono text-xs text-slate-700 pt-1">
               <Phone className="w-3.5 h-3.5 text-[#1E3A8A]" />
-              <span>Booking Desk: +91 81028 00129</span>
+              <span>Catering Team: +91 81028 00129</span>
             </p>
           </div>
 

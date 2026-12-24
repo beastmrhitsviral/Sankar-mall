@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Clock,
   Copy,
-  CreditCard,
   ExternalLink,
   Mail,
   MapPin,
@@ -89,7 +88,7 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
         </div>
 
         <p className="text-xs font-medium text-blue-100">
-          Show or tell this 4-digit Booking Code at our Catering Dispatch Desk.
+          Receive a call from the catering team after some time.
         </p>
       </div>
 
@@ -97,7 +96,7 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
         <div className="flex flex-col sm:flex-row items-center gap-5 pb-5 border-b border-slate-100">
           <div
             className="bg-white p-3 rounded-lg border border-slate-200 shrink-0"
-            aria-label={`QR Code for Pickup Code ${booking.pickupCode}`}
+            aria-label={`QR Code for Booking Code ${booking.pickupCode}`}
           >
             <svg
               width="116"
@@ -139,13 +138,9 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
               <MapPin className="w-4 h-4 text-[#1E3A8A] shrink-0 mt-0.5" />
               <span className="text-slate-800 font-medium">{booking.branch}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 text-xs text-slate-700">
               <Clock className="w-4 h-4 text-[#F59E0B] shrink-0" />
-              <span>Pickup: {booking.pickupSlot}</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-              <CreditCard className="w-4 h-4 text-slate-400 shrink-0" />
-              <span>{booking.paymentMode}</span>
+              <span>Receive a call from the catering team after some time.</span>
             </div>
           </div>
         </div>
@@ -189,7 +184,7 @@ export function QrPassCard({ booking, onTrackClick }: QrPassCardProps) {
             rel="noopener noreferrer"
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-sm transition-colors"
           >
-            <span>Send Pickup Code to Store WhatsApp</span>
+            <span>Send Booking Code on WhatsApp</span>
             <ExternalLink className="w-4 h-4 shrink-0" />
           </a>
           {onTrackClick && (

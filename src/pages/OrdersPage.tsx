@@ -123,7 +123,7 @@ export function OrdersPage() {
                         data-testid="order-pickup-pin"
                         className="font-mono text-xs font-bold text-[#1E3A8A] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md tabular-nums whitespace-nowrap shrink-0"
                       >
-                        PIN {row.booking.pickupCode}
+                        Code {row.booking.pickupCode}
                       </span>
                     </div>
                   </div>

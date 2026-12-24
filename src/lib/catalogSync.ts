@@ -347,7 +347,7 @@ export function sanitizeCustomProductPayload(
     .map((h) => clampString(String(h), '', BLUEPRINT_LIMITS.aisleMaxLength))
     .filter(Boolean)
     .slice(0, BLUEPRINT_LIMITS.highlightsMaxItems);
-  if (highlights.length === 0) highlights.push('Ready for instant event slot reservation');
+  if (highlights.length === 0) highlights.push('Available for catering booking & live setup');
 
   const safeImage =
     product.image && product.image.length <= BLUEPRINT_LIMITS.imageMaxLength

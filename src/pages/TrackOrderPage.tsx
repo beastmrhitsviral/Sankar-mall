@@ -91,7 +91,7 @@ export function TrackOrderPage() {
             No orders on this device yet
           </p>
           <p className="text-sm text-slate-600 max-w-sm mx-auto">
-            When you place an order from your bag, its Pickup PIN and live tracking progress will appear here.
+            When you place a booking from your bag, its Booking Code and live tracking progress will appear here.
           </p>
           <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
             <AnimatedLink
@@ -146,15 +146,15 @@ export function TrackOrderPage() {
                       {booking.customerName}
                     </h2>
                     <p className="text-xs sm:text-sm text-blue-200">
-                      {booking.branch} · {booking.pickupSlot}
+                      {booking.branch}
                     </p>
                   </div>
 
-                  {/* Pickup PIN Display */}
+                  {/* Booking Code Display */}
                   <div className="flex items-center gap-3 bg-white/10 border border-white/15 rounded-xl px-4 py-3 shrink-0 self-start sm:self-center">
                     <div>
                       <p className="text-[10px] uppercase tracking-wider text-blue-200 font-semibold">
-                        Pickup PIN
+                        Booking Code
                       </p>
                       <p className="font-mono text-2xl font-bold tracking-[0.18em] text-amber-300 tabular-nums leading-tight mt-0.5">
                         {booking.pickupCode}

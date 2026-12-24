@@ -61,12 +61,28 @@ const SIMULATED_EMAIL_LOG_KEY = 'shankar_mall_simulated_email_logs_v1';
  * values, `isLiveEmailEnabled` automatically flips to `true` (Auto-Attach Failsafe).
  */
 export const DEFAULT_MALL_LIVE_CONFIG: MallLiveConfig = {
-  mallName: 'Shankar Mall',
+  mallName: 'veyrozcatrin',
   mallPhone: '',
   mallEmail: 'veyrocodex@gmail.com',
   mallAddress: '',
   isLiveEmailEnabled: false,
 };
+
+const LEGACY_BRAND_NAMES = new Set([
+  'shankar mall',
+  'veyrozzmalls',
+  'veyrozzmall',
+  'veyrozmalls',
+]);
+
+export function normalizeBrandName(raw: string | undefined | null): string {
+  const clean = (raw ?? '').trim();
+  if (!clean) return DEFAULT_MALL_LIVE_CONFIG.mallName;
+  if (LEGACY_BRAND_NAMES.has(clean.toLowerCase())) {
+    return DEFAULT_MALL_LIVE_CONFIG.mallName;
+  }
+  return clean;
+}
 
 const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -100,7 +116,7 @@ export function isValidEmailFormat(raw: string): boolean {
 export function validateCustomerEmail(raw: string): string | null {
   const clean = (raw || '').trim();
   if (!clean) {
-    return 'Please enter your email address for pickup notifications.';
+    return 'Please enter your email address for booking notifications.';
   }
   if (!isValidEmailFormat(clean)) {
     return 'Please enter a valid email address (for example, you@example.com).';
@@ -159,7 +175,10 @@ export function resolveMallLiveConfig(
   settings?: Partial<Pick<SiteSettings, 'mallName' | 'mallPhone' | 'mallEmail' | 'mallAddress'>> | null
 ): MallLiveConfig {
   const rawName = (settings?.mallName ?? '').trim();
-  const mallName = rawName && !isPlaceholderValue(rawName) ? rawName : DEFAULT_MALL_LIVE_CONFIG.mallName;
+  const mallName =
+    rawName && !isPlaceholderValue(rawName)
+      ? normalizeBrandName(rawName)
+      : DEFAULT_MALL_LIVE_CONFIG.mallName;
   const mallPhone = (settings?.mallPhone ?? '').trim();
   const mallEmail = (settings?.mallEmail ?? '').trim() || DEFAULT_MALL_LIVE_CONFIG.mallEmail;
   const rawAddress = (settings?.mallAddress ?? '').trim();
@@ -186,33 +205,32 @@ export function buildOrderReadyEmailPayload(params: {
 }): OrderReadyEmailPayload {
   const { booking, config, statusTrigger } = params;
   const displayOrderId = booking.id.replace(/^#/, '');
-  const mallName = config.mallName.trim() || 'Shankar Mall';
+  const mallName = normalizeBrandName(config.mallName);
   const mallAddress = config.mallAddress.trim() || booking.branch;
-  const mallPhone = config.mallPhone.trim() || 'Contact mall desk';
+  const mallPhone = config.mallPhone.trim() || 'Contact catering team';
 
   const itemLines = booking.items.map(
     (item) =>
-      `- ${item.name} (Size: ${item.variant}) x${item.quantity} = Rs. ${item.price * item.quantity}`
+      `- ${item.name} (Package: ${item.variant}) x${item.quantity} = Rs. ${item.price * item.quantity}`
   );
 
   const subject = `Your product is ready for pickup at ${mallName}`;
   const text = [
     `Hello ${booking.customerName},`,
     ``,
-    `Good news! Your order (#${displayOrderId}) is packed and ready for pickup at ${mallName}.`,
-    `Express Pickup PIN: ${booking.pickupCode}`,
-    `Pickup Window: ${booking.pickupSlot}`,
+    `Good news! Your catering booking (#${displayOrderId}) is confirmed and ready with ${mallName}.`,
+    `Booking Code: ${booking.pickupCode}`,
     ``,
-    `Order Summary:`,
+    `Booking Summary:`,
     ...itemLines,
     ``,
-    `Total Payable at Counter: Rs. ${booking.subtotal}`,
+    `Total Amount: Rs. ${booking.subtotal}`,
     ``,
-    `Pickup Address: ${mallAddress}`,
-    `For directions or help, call/WhatsApp: ${mallPhone}`,
+    `Venue / Hub Address: ${mallAddress}`,
+    `For help, call/WhatsApp: ${mallPhone}`,
     ``,
-    `Please show your 4-digit Pickup PIN (${booking.pickupCode}) at the Express Counter.`,
-    `Thank you for shopping with ${mallName}!`,
+    `You will receive a call from the catering team shortly.`,
+    `Thank you for booking with ${mallName}!`,
   ].join('\n');
 
   return {
@@ -247,9 +265,9 @@ export function buildBookingConfirmationEmailPayload(params: {
 }): OrderReadyEmailPayload {
   const { booking, config, eventAddress, customerPhone } = params;
   const displayOrderId = booking.id.replace(/^#/, '');
-  const mallName = config.mallName.trim() || 'Shankar Mall';
+  const mallName = normalizeBrandName(config.mallName);
   const mallAddress = config.mallAddress.trim() || booking.branch;
-  const mallPhone = config.mallPhone.trim() || 'Contact catering desk';
+  const mallPhone = config.mallPhone.trim() || 'Contact catering team';
   const cleanEventAddress = eventAddress.trim() || mallAddress;
   const cleanCustomerPhone = customerPhone.trim();
 

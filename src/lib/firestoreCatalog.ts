@@ -12,7 +12,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { DEFAULT_SITE_SETTINGS, PAYMENT_MODE_LABEL } from './bookingStore';
-import { computeIsLiveEmailEnabled } from './mallConfig';
+import { computeIsLiveEmailEnabled, normalizeBrandName } from './mallConfig';
 import {
   PendingPublishState,
   normalizeSectionSlug,
@@ -86,7 +86,7 @@ export function subscribePublicCatalog(callbacks: {
             id: String(d.id || docSnap.id),
             slug: String(d.slug || docSnap.id),
             name: d.name,
-            brand: String(d.brand || 'Shankar Mall'),
+            brand: String(d.brand || 'veyrozcatrin'),
             sectionSlug: normalizeSectionSlug(typeof d.sectionSlug === 'string' ? d.sectionSlug : undefined),
             price: d.price,
             mrp,
@@ -169,7 +169,7 @@ export function subscribePublicCatalog(callbacks: {
         ) {
           const mallName =
             typeof d.mallName === 'string' && d.mallName.trim()
-              ? d.mallName
+              ? normalizeBrandName(d.mallName)
               : DEFAULT_SITE_SETTINGS.mallName;
           const mallPhone = typeof d.mallPhone === 'string' ? d.mallPhone.trim() : '';
           const mallEmail =
@@ -506,8 +506,8 @@ export function subscribeBookings(callbacks: {
           .map((item) => ({
             productId: String(item.productId || 'item'),
             slug: String(item.slug || 'item'),
-            name: String(item.name || 'Clothing Item'),
-            brand: String(item.brand || 'Shankar Mall'),
+            name: String(item.name || 'Catering Package'),
+            brand: String(item.brand || 'veyrozcatrin'),
             variant: String(item.variant || 'M'),
             price: typeof item.price === 'number' ? item.price : 0,
             mrp: typeof item.mrp === 'number' ? item.mrp : 0,

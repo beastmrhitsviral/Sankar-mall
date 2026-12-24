@@ -55,12 +55,10 @@ export function ManageOrderCard({
 
             <p className="text-[11px] sm:text-xs text-slate-500 leading-snug break-words">
               <span className="font-mono font-bold text-[#1E3A8A]">
-                PIN {booking.pickupCode}
+                Code {booking.pickupCode}
               </span>
               {' · '}
               <span>{booking.branch.split(' - ')[0]}</span>
-              {' · '}
-              <span>{booking.pickupSlot}</span>
               {booking.phone ? ` · +91 ${booking.phone}` : ''}
             </p>
             {booking.customerEmail && (
@@ -185,10 +183,10 @@ export function ManageOrderCard({
         </div>
       </div>
 
-      {/* Counter Total + Actions */}
+      {/* Booking Total + Actions */}
       <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] sm:text-xs text-slate-500">Counter Total</span>
+          <span className="text-[11px] sm:text-xs text-slate-500">Booking Total</span>
           <span className="font-mono text-sm sm:text-base font-bold text-slate-900 tabular-nums">
             {formatINR(booking.subtotal)}
           </span>

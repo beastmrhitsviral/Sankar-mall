@@ -670,8 +670,8 @@ export function ManagerPortalPage() {
                   type="text"
                   value={codeSearch}
                   onChange={(e) => setCodeSearch(e.target.value)}
-                  placeholder="Search by customer name or pickup code"
-                  aria-label="Search by customer name or pickup code"
+                  placeholder="Search by customer name or booking code"
+                  aria-label="Search by customer name or booking code"
                   className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-300 focus:border-[#1E3A8A] text-sm outline-none"
                 />
               </div>
@@ -696,7 +696,7 @@ export function ManagerPortalPage() {
 
             {filteredBookings.length === 0 ? (
               <div className="p-12 text-center bg-white border border-slate-200 rounded-2xl text-sm text-slate-500">
-                No real customer orders match your Pickup Code or status filter.
+                No real customer orders match your Booking Code or status filter.
               </div>
             ) : (
               <div

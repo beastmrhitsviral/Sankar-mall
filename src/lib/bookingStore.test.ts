@@ -154,7 +154,7 @@ test('zero-login fashion booking generates 4-digit pickupCode even without phone
   if (readyRecord) {
     const notifyUrl = buildCustomerNotifyWhatsAppUrl(readyRecord);
     assert.ok(notifyUrl.includes(booking.pickupCode));
-    assert.ok(decodeURIComponent(notifyUrl).includes('PACKED & READY'));
+    assert.ok(decodeURIComponent(notifyUrl).includes('RECEIVED'));
   }
 
   const afterCompleted = updateBookingStatus(booking.id, 'Completed');
@@ -402,7 +402,7 @@ test('MANAGER_PIN is updated to 19800 and order status labels use direct words w
   assert.equal(MANAGER_PIN, '19800');
   assert.equal(getOrderStatusLabel('Pending'), 'Order Placed');
   assert.equal(getOrderStatusLabel('Packing'), 'Order Packed');
-  assert.equal(getOrderStatusLabel('Ready'), 'Ready to Pick Up');
+  assert.equal(getOrderStatusLabel('Ready'), 'Booking Received');
   assert.equal(getOrderStatusLabel('Completed'), 'Order Completed');
   for (const status of ['Pending', 'Packing', 'Ready', 'Completed'] as const) {
     assert.equal(getOrderStatusLabel(status).includes('#'), false);
@@ -580,7 +580,7 @@ test('mallConfig defaults to Sample Mode and auto-computes isLiveEmailEnabled on
     mallAddress: '',
   });
   assert.equal(minimalReal.isLiveEmailEnabled, true);
-  assert.equal(minimalReal.mallName, 'Shankar Mall');
+  assert.equal(minimalReal.mallName, 'veyrozcatrin');
 });
 
 test('customer email validation, booking persistence, payload formatting, and notification status updates work cleanly', () => {

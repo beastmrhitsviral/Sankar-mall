@@ -17,7 +17,7 @@ import { ResilientImage } from './ResilientImage';
 function renderBrandName(mallName: string) {
   const parts = mallName.trim().split(/\s+/).filter(Boolean);
   if (parts.length <= 1) {
-    return <span className="text-[#1E3A8A]">{parts[0] || 'Shankar'}</span>;
+    return <span className="text-[#1E3A8A]">{parts[0] || 'veyrozcatrin'}</span>;
   }
   const [first, ...rest] = parts;
   return (
@@ -130,7 +130,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setBagDrawerOpen(true)}
-              aria-label={`Open Pickup Bag (${bagSummary.itemCount} items)`}
+              aria-label={`Open Catering Bag (${bagSummary.itemCount} items)`}
               className="h-9 px-3.5 inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4 shrink-0" />
@@ -197,7 +197,7 @@ export function Header() {
                       No orders on this device yet
                     </p>
                     <p className="text-xs text-slate-500">
-                      Place an order from your bag to track packing status and view your Pickup PIN here.
+                      Place a booking from your bag to track your status and view your Booking Code here.
                     </p>
                     <AnimatedLink
                       to="/sections"
@@ -217,7 +217,7 @@ export function Header() {
                         <div className="rounded-xl bg-[#0F172A] text-white p-3.5 flex items-center justify-between gap-3">
                           <div>
                             <p className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">
-                              Pickup PIN
+                              Booking Code
                             </p>
                             <p className="font-mono text-2xl font-extrabold tracking-[0.2em] mt-0.5 tabular-nums text-white">
                               {booking.pickupCode}

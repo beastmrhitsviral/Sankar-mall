@@ -59,6 +59,7 @@ import {
   buildBookingConfirmationEmailPayload,
   buildOrderReadyEmailPayload,
   loadSimulatedEmailLogs,
+  normalizeBrandName,
   resolveMallLiveConfig,
   saveSimulatedEmailLogs,
 } from '../lib/mallConfig';
@@ -392,8 +393,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   ]);
 
   const siteSettings = useMemo(() => {
-    if (pendingPublish.siteSettingsDirty || inFlightSettings) return localSiteSettings;
-    return cloudSiteSettings ?? localSiteSettings ?? DEFAULT_SITE_SETTINGS;
+    const raw =
+      pendingPublish.siteSettingsDirty || inFlightSettings
+        ? localSiteSettings
+        : cloudSiteSettings ?? localSiteSettings ?? DEFAULT_SITE_SETTINGS;
+    return {
+      ...raw,
+      mallName: normalizeBrandName(raw.mallName),
+    };
   }, [cloudSiteSettings, inFlightSettings, localSiteSettings, pendingPublish.siteSettingsDirty]);
 
   const mallLiveConfig = useMemo(() => resolveMallLiveConfig(siteSettings), [siteSettings]);

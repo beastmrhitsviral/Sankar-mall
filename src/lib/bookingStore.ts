@@ -32,7 +32,7 @@ export function getOrderStatusLabel(status: OrderStatus): string {
     case 'Packing':
       return 'Order Packed';
     case 'Ready':
-      return 'Ready to Pick Up';
+      return 'Booking Received';
     case 'Completed':
       return 'Order Completed';
     default:
@@ -54,8 +54,8 @@ export function getOrderStatusBadgeClass(status: OrderStatus): string {
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  mallName: 'Shankar Mall',
-  tagline: 'Royal Indian Catering & Live Food Counters',
+  mallName: 'veyrozcatrin',
+  tagline: 'Indian Catering & Live Food Counters',
   storeFloors: [
     'Wedding Packages · Grand Buffets & Dessert Bars',
     'Live Counters · Chaat, Tandoor, Dosa & Mocktail Bars',
@@ -392,8 +392,8 @@ export function sanitizeBagItems(rawItems: unknown): BagItem[] {
       merged.set(key, {
         productId,
         slug: typeof item.slug === 'string' && item.slug.trim() ? item.slug.trim() : productId,
-        name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Clothing Item',
-        brand: typeof item.brand === 'string' && item.brand.trim() ? item.brand.trim() : 'Shankar Mall',
+        name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Catering Package',
+        brand: typeof item.brand === 'string' && item.brand.trim() ? item.brand.trim() : 'veyrozcatrin',
         variant,
         price,
         mrp,
@@ -447,8 +447,8 @@ export function addBagItem(prev: BagItem[], incoming: BagItem): BagItem[] {
   const normalizedIncoming: BagItem = {
     productId: incoming.productId,
     slug: incoming.slug || incoming.productId,
-    name: incoming.name || 'Clothing Item',
-    brand: incoming.brand || 'Shankar Mall',
+    name: incoming.name || 'Catering Package',
+    brand: incoming.brand || 'veyrozcatrin',
     variant,
     price: safePrice,
     mrp: safeMrp,
@@ -876,7 +876,7 @@ export function createStandardBooking(
   const err = validateBookingCustomerInput(params);
   if (err) throw new Error(err);
   if (!params.items.length) {
-    throw new Error('Your Pickup Bag is empty.');
+    throw new Error('Your Catering Bag is empty.');
   }
 
   const existing = loadBookings(customStorage);
@@ -1000,14 +1000,12 @@ export function buildStoreWhatsAppUrl(booking: StandardBooking): string {
     `Name: ${booking.customerName}`,
     booking.phone ? `WhatsApp: +91 ${booking.phone}` : '',
     `Kitchen Hub: ${booking.branch}`,
-    `Slot: ${booking.pickupSlot}`,
-    `Payment: ${booking.paymentMode}`,
     ``,
-    `*Reserved Catering Packages:*`,
+    `*Selected Catering Packages:*`,
     itemLines,
     ``,
-    `*Booking Payable: ₹${booking.subtotal}* (Saved ₹${booking.savings})`,
-    `Please keep my catering slot & packages confirmed.`,
+    `*Total Amount: ₹${booking.subtotal}*`,
+    `Receive a call from the catering team after some time.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -1018,19 +1016,18 @@ export function buildStoreWhatsAppUrl(booking: StandardBooking): string {
 export function buildCustomerNotifyWhatsAppUrl(booking: BookingRecord): string {
   const statusText =
     booking.status === 'Completed'
-      ? `has been *COMPLETED & DELIVERED* from ${booking.branch}.`
+      ? `has been *COMPLETED* by ${booking.branch}.`
       : booking.status === 'Ready'
-      ? `is *PACKED & READY* at our Catering Dispatch Desk (${booking.branch}).`
+      ? `has been *RECEIVED* by our catering team (${booking.branch}).`
       : booking.status === 'Packing'
-      ? `is currently *BEING PREPARED* by our catering kitchen team at ${booking.branch}.`
-      : `has been *RESERVED* at ${booking.branch}.`;
+      ? `is currently *BEING REVIEWED* by our catering kitchen team at ${booking.branch}.`
+      : `has been *PLACED* with ${booking.branch}.`;
 
   const message = [
     `Namaste ${booking.customerName} ji!`,
     `Your Catering Booking Code *#${booking.pickupCode}* (${booking.id}) ${statusText}`,
-    `Event / Pickup Slot: ${booking.pickupSlot}`,
-    `Total Payable: ₹${booking.subtotal} (Cash / UPI / Card).`,
-    `Show Booking Code *${booking.pickupCode}* at the Catering Desk.`,
+    `Total Amount: ₹${booking.subtotal}.`,
+    `Receive a call from the catering team after some time.`,
   ].join('\n');
 
   const phone = booking.phone ? `91${booking.phone}` : STORE_WHATSAPP_NUMBER;
